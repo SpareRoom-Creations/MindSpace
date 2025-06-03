@@ -196,7 +196,7 @@ export function CardModal({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">No Project</SelectItem>
-                {projects.map(project => (
+                {(projects || []).map(project => (
                   <SelectItem key={project.id} value={project.name}>
                     {project.name}
                   </SelectItem>

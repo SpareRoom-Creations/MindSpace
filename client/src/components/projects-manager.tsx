@@ -250,7 +250,7 @@ export function ProjectsManager({ isOpen, onClose, projects }: ProjectsManagerPr
                     <div className="flex items-center space-x-3">
                       <div
                         className="w-4 h-4 rounded-full"
-                        style={{ backgroundColor: project.color }}
+                        style={{ backgroundColor: project.color || "#3B82F6" }}
                       />
                       <span className="font-medium">{project.name}</span>
                     </div>

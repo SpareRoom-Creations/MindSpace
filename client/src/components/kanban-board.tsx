@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { DragDropContext, type DragResult } from "@/lib/dnd";
-import { Plus, Filter, LayoutGrid } from "lucide-react";
+import { Plus, Filter, LayoutGrid, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -248,6 +248,15 @@ export function KanbanBoard() {
                 <span>Filters</span>
               </Button>
               
+              <Button
+                variant="outline"
+                onClick={() => setShowProjectsManager(true)}
+                className="flex items-center space-x-2"
+              >
+                <Settings className="h-4 w-4" />
+                <span>Projects</span>
+              </Button>
+              
               <Button onClick={() => handleAddCard(columns[0]?.id || 1)}>
                 <Plus className="h-4 w-4 mr-2" />
                 Add Card
@@ -345,6 +354,13 @@ export function KanbanBoard() {
         columns={columns}
         filters={filters}
         onFiltersChange={setFilters}
+      />
+
+      {/* Projects Manager */}
+      <ProjectsManager
+        isOpen={showProjectsManager}
+        onClose={() => setShowProjectsManager(false)}
+        projects={projects}
       />
     </>
   );

@@ -9,12 +9,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import type { Column } from "@shared/schema";
+import type { Column, Project } from "@shared/schema";
 
 interface FilterSidebarProps {
   isOpen: boolean;
   onClose: () => void;
   columns: Column[];
+  projects: Project[];
   filters: {
     column: string;
     project: string;
