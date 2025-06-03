@@ -191,12 +191,10 @@ export function ProjectsManager({ isOpen, onClose, projects }: ProjectsManagerPr
               <form onSubmit={editingProject ? handleUpdate : handleCreate} className="space-y-4">
                 <div>
                   <Label htmlFor="projectName">Project Name</Label>
-                  <Input
-                    id="projectName"
+                  <VoiceInputField
                     value={formData.name}
-                    onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
-                    placeholder="Enter project name..."
-                    required
+                    onChange={(value) => setFormData(prev => ({ ...prev, name: value }))}
+                    placeholder="Enter project name or use voice input..."
                   />
                 </div>
 

@@ -3,6 +3,7 @@ import { X, Plus, Edit, Trash2, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { VoiceInputField } from "@/components/ui/voice-input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useCreateOwner, useUpdateOwner, useDeleteOwner } from "@/hooks/use-kanban";
 import { useToast } from "@/hooks/use-toast";
@@ -170,22 +171,20 @@ export function OwnersManager({ isOpen, onClose, owners }: OwnersManagerProps) {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <Label htmlFor="new-owner-name">Name *</Label>
-                    <Input
-                      id="new-owner-name"
+                    <VoiceInputField
                       value={formData.name}
-                      onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
-                      placeholder="Enter owner name"
+                      onChange={(value) => setFormData(prev => ({ ...prev, name: value }))}
+                      placeholder="Enter owner name or use voice input..."
                     />
                   </div>
                   
                   <div>
                     <Label htmlFor="new-owner-email">Email</Label>
-                    <Input
-                      id="new-owner-email"
-                      type="email"
+                    <VoiceInputField
                       value={formData.email}
-                      onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
-                      placeholder="Enter email address"
+                      onChange={(value) => setFormData(prev => ({ ...prev, email: value }))}
+                      placeholder="Enter email address or use voice input..."
+                      type="email"
                     />
                   </div>
                 </div>
