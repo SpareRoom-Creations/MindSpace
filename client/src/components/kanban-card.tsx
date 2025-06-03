@@ -3,12 +3,14 @@ import { Calendar, Edit3, User } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import type { Card as CardType } from "@shared/schema";
+import type { Card as CardType, Owner, Project } from "@shared/schema";
 
 interface KanbanCardProps {
   card: CardType;
   onEdit: (card: CardType) => void;
   isDragging?: boolean;
+  owners?: Owner[];
+  projects?: Project[];
 }
 
 const projectColors: Record<string, string> = {
@@ -33,15 +35,20 @@ function getInitials(name: string): string {
     .toUpperCase();
 }
 
-function getOwnerColor(owner: string): string {
-  return ownerColors[owner] || ownerColors.default;
+function getOwnerColor(owner: string, owners: Owner[] = []): string {
+  const ownerData = owners.find(o => o.name === owner);
+  return ownerData?.color || "#6B7280";
 }
 
-function getProjectColor(project: string): string {
+function getProjectColor(project: string, projects: Project[] = []): string {
+  const projectData = projects.find(p => p.name === project);
+  if (projectData?.color) {
+    return `text-white`;
+  }
   return projectColors[project] || projectColors.default;
 }
 
-export function KanbanCard({ card, onEdit, isDragging }: KanbanCardProps) {
+export function KanbanCard({ card, onEdit, isDragging, owners = [], projects = [] }: KanbanCardProps) {
   const dueDate = card.dueDate ? new Date(card.dueDate) : null;
   const isOverdue = dueDate && dueDate < new Date();
   
@@ -73,7 +80,11 @@ export function KanbanCard({ card, onEdit, isDragging }: KanbanCardProps) {
         <div className="mb-3">
           <Badge 
             variant="secondary" 
-            className={`text-xs ${getProjectColor(card.project)}`}
+            className="text-xs"
+            style={{
+              backgroundColor: projects.find(p => p.name === card.project)?.color || undefined,
+              color: projects.find(p => p.name === card.project)?.color ? 'white' : undefined
+            }}
           >
             {card.project}
           </Badge>
