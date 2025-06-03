@@ -25,12 +25,6 @@ interface FilterSidebarProps {
   onFiltersChange: (filters: any) => void;
 }
 
-const projects = [
-  "Website Redesign",
-  "Mobile App", 
-  "Marketing Campaign"
-];
-
 const owners = [
   "John Smith",
   "Sarah Johnson",
@@ -48,6 +42,7 @@ export function FilterSidebar({
   isOpen, 
   onClose, 
   columns, 
+  projects,
   filters, 
   onFiltersChange 
 }: FilterSidebarProps) {
@@ -118,9 +113,9 @@ export function FilterSidebar({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Projects</SelectItem>
-                {projects.map(project => (
-                  <SelectItem key={project} value={project}>
-                    {project}
+                {(projects || []).map(project => (
+                  <SelectItem key={project.id.toString()} value={project.name}>
+                    {project.name}
                   </SelectItem>
                 ))}
               </SelectContent>

@@ -352,6 +352,7 @@ export function KanbanBoard() {
         isOpen={showFilterSidebar}
         onClose={() => setShowFilterSidebar(false)}
         columns={columns}
+        projects={projects}
         filters={filters}
         onFiltersChange={setFilters}
       />
