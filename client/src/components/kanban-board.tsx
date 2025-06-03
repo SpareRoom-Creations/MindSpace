@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import { DragDropContext, type DragResult } from "@/lib/dnd";
-import { Plus, Filter, LayoutGrid, Settings, Users } from "lucide-react";
+import { Plus, Filter, LayoutGrid, Settings, Users, BarChart3 } from "lucide-react";
+import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -242,6 +243,16 @@ export function KanbanBoard() {
             </div>
             
             <div className="flex items-center space-x-4">
+              <Link href="/analytics">
+                <Button
+                  variant="outline"
+                  className="flex items-center space-x-2"
+                >
+                  <BarChart3 className="h-4 w-4" />
+                  <span>Analytics</span>
+                </Button>
+              </Link>
+              
               <Button
                 variant="outline"
                 onClick={() => setShowFilterSidebar(true)}
