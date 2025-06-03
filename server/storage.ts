@@ -1,12 +1,16 @@
 import { 
   columns, 
-  cards, 
+  cards,
+  projects,
   type Column, 
-  type Card, 
+  type Card,
+  type Project,
   type InsertColumn, 
-  type InsertCard, 
+  type InsertCard,
+  type InsertProject,
   type UpdateCard, 
   type UpdateColumn,
+  type UpdateProject,
   type KanbanData,
   type MoveCardRequest
 } from "@shared/schema";
@@ -27,6 +31,12 @@ export interface IStorage {
   updateCard(update: UpdateCard): Promise<Card>;
   deleteCard(id: number): Promise<void>;
   moveCard(request: MoveCardRequest): Promise<void>;
+
+  // Projects
+  getProjects(): Promise<Project[]>;
+  createProject(project: InsertProject): Promise<Project>;
+  updateProject(update: UpdateProject): Promise<Project>;
+  deleteProject(id: number): Promise<void>;
   
   // Combined
   getKanbanData(): Promise<KanbanData>;
@@ -245,15 +255,61 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
+  async getProjects(): Promise<Project[]> {
+    return await db.select().from(projects).orderBy(projects.name);
+  }
+
+  async createProject(insertProject: InsertProject): Promise<Project> {
+    const [project] = await db
+      .insert(projects)
+      .values(insertProject)
+      .returning();
+    return project;
+  }
+
+  async updateProject(update: UpdateProject): Promise<Project> {
+    const [project] = await db
+      .update(projects)
+      .set(update)
+      .where(eq(projects.id, update.id))
+      .returning();
+    
+    if (!project) {
+      throw new Error("Project not found");
+    }
+    
+    return project;
+  }
+
+  async deleteProject(id: number): Promise<void> {
+    // First check if any cards are using this project
+    const cardsUsingProject = await db
+      .select()
+      .from(cards)
+      .where(eq(cards.project, id.toString()));
+
+    if (cardsUsingProject.length > 0) {
+      // Update cards to remove the project reference
+      await db
+        .update(cards)
+        .set({ project: null })
+        .where(eq(cards.project, id.toString()));
+    }
+
+    await db.delete(projects).where(eq(projects.id, id));
+  }
+
   async getKanbanData(): Promise<KanbanData> {
-    const [columnsData, cardsData] = await Promise.all([
+    const [columnsData, cardsData, projectsData] = await Promise.all([
       this.getColumns(),
-      this.getCards()
+      this.getCards(),
+      this.getProjects()
     ]);
     
     return { 
       columns: columnsData, 
-      cards: cardsData 
+      cards: cardsData,
+      projects: projectsData
     };
   }
 
@@ -262,6 +318,19 @@ export class DatabaseStorage implements IStorage {
     const existingColumns = await this.getColumns();
     if (existingColumns.length > 0) {
       return; // Data already exists
+    }
+
+    // Create default projects
+    const defaultProjects = [
+      { name: "Website Redesign", color: "#3B82F6" },
+      { name: "Mobile App", color: "#10B981" },
+      { name: "Marketing Campaign", color: "#8B5CF6" }
+    ];
+
+    const createdProjects = [];
+    for (const proj of defaultProjects) {
+      const project = await this.createProject(proj);
+      createdProjects.push(project);
     }
 
     // Create default columns
@@ -282,7 +351,7 @@ export class DatabaseStorage implements IStorage {
       {
         title: "Design new homepage layout",
         description: "Create a modern, responsive homepage design that improves user engagement and conversion rates.",
-        project: "Website Redesign",
+        project: createdProjects[0].name,
         dueDate: "2024-12-15",
         owner: "John Smith",
         columnId: createdColumns[0].id,
@@ -291,7 +360,7 @@ export class DatabaseStorage implements IStorage {
       {
         title: "Setup user authentication",
         description: "Implement secure user authentication with JWT tokens and password reset functionality.",
-        project: "Mobile App",
+        project: createdProjects[1].name,
         dueDate: "2024-12-12",
         owner: "Mike Chen",
         columnId: createdColumns[0].id,
@@ -300,7 +369,7 @@ export class DatabaseStorage implements IStorage {
       {
         title: "Content strategy planning",
         description: "Develop comprehensive content strategy for Q1 marketing initiatives.",
-        project: "Marketing Campaign",
+        project: createdProjects[2].name,
         dueDate: "2024-12-20",
         owner: "Sarah Johnson",
         columnId: createdColumns[0].id,
@@ -309,7 +378,7 @@ export class DatabaseStorage implements IStorage {
       {
         title: "API integration testing",
         description: "Testing all API endpoints and ensuring proper error handling across the application.",
-        project: "Mobile App",
+        project: createdProjects[1].name,
         dueDate: "2024-12-18",
         owner: "Mike Chen",
         columnId: createdColumns[1].id,
@@ -318,7 +387,7 @@ export class DatabaseStorage implements IStorage {
       {
         title: "Social media graphics",
         description: "Creating engaging graphics for Instagram, Twitter, and LinkedIn posts.",
-        project: "Marketing Campaign",
+        project: createdProjects[2].name,
         dueDate: "2024-12-16",
         owner: "Sarah Johnson",
         columnId: createdColumns[1].id,
@@ -327,7 +396,7 @@ export class DatabaseStorage implements IStorage {
       {
         title: "Project kickoff meeting",
         description: "Successfully conducted project kickoff meeting with all stakeholders.",
-        project: "Website Redesign",
+        project: createdProjects[0].name,
         dueDate: "2024-12-10",
         owner: "John Smith",
         columnId: createdColumns[2].id,
