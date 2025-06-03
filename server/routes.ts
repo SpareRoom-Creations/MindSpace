@@ -8,6 +8,8 @@ import {
   updateColumnSchema,
   insertProjectSchema,
   updateProjectSchema,
+  insertOwnerSchema,
+  updateOwnerSchema,
   type MoveCardRequest
 } from "@shared/schema";
 import { z } from "zod";
@@ -197,6 +199,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ message: "Failed to delete project" });
+    }
+  });
+
+  // Owners endpoints
+  app.get("/api/owners", async (req, res) => {
+    try {
+      const owners = await storage.getOwners();
+      res.json(owners);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch owners" });
+    }
+  });
+
+  app.post("/api/owners", async (req, res) => {
+    try {
+      const owner = insertOwnerSchema.parse(req.body);
+      const created = await storage.createOwner(owner);
+      res.status(201).json(created);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ message: "Invalid owner data", errors: error.errors });
+      } else {
+        res.status(500).json({ message: "Failed to create owner" });
+      }
+    }
+  });
+
+  app.patch("/api/owners/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        res.status(400).json({ message: "Invalid owner ID" });
+        return;
+      }
+      
+      const updateData = updateOwnerSchema.parse({ ...req.body, id });
+      const updated = await storage.updateOwner(updateData);
+      res.json(updated);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ message: "Invalid owner data", errors: error.errors });
+      } else {
+        res.status(500).json({ message: "Failed to update owner" });
+      }
+    }
+  });
+
+  app.delete("/api/owners/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteOwner(id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete owner" });
     }
   });
 

@@ -5,12 +5,15 @@ import type {
   Column, 
   Card,
   Project,
+  Owner,
   InsertColumn, 
   InsertCard, 
   UpdateCard, 
   UpdateColumn,
   InsertProject,
   UpdateProject,
+  InsertOwner,
+  UpdateOwner,
   MoveCardRequest
 } from "@shared/schema";
 
