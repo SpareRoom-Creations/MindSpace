@@ -9,13 +9,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import type { Column, Project } from "@shared/schema";
+import type { Column, Project, Owner } from "@shared/schema";
 
 interface FilterSidebarProps {
   isOpen: boolean;
   onClose: () => void;
   columns: Column[];
   projects: Project[];
+  owners: Owner[];
   filters: {
     column: string;
     project: string;
@@ -24,12 +25,6 @@ interface FilterSidebarProps {
   };
   onFiltersChange: (filters: any) => void;
 }
-
-const owners = [
-  "John Smith",
-  "Sarah Johnson",
-  "Mike Chen"
-];
 
 const dueDateOptions = [
   { value: "overdue", label: "Overdue" },
@@ -43,6 +38,7 @@ export function FilterSidebar({
   onClose, 
   columns, 
   projects,
+  owners,
   filters, 
   onFiltersChange 
 }: FilterSidebarProps) {
@@ -134,9 +130,9 @@ export function FilterSidebar({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Owners</SelectItem>
-                {owners.map(owner => (
-                  <SelectItem key={owner} value={owner}>
-                    {owner}
+                {(owners || []).map(owner => (
+                  <SelectItem key={owner.id.toString()} value={owner.name}>
+                    {owner.name}
                   </SelectItem>
                 ))}
               </SelectContent>

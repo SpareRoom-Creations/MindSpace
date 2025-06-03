@@ -323,6 +323,7 @@ export function KanbanBoard() {
         card={selectedCard}
         columns={columns}
         projects={projects}
+        owners={owners}
         defaultColumnId={selectedColumnId}
       />
 
@@ -365,6 +366,7 @@ export function KanbanBoard() {
         onClose={() => setShowFilterSidebar(false)}
         columns={columns}
         projects={projects}
+        owners={owners}
         filters={filters}
         onFiltersChange={setFilters}
       />
@@ -374,6 +376,13 @@ export function KanbanBoard() {
         isOpen={showProjectsManager}
         onClose={() => setShowProjectsManager(false)}
         projects={projects}
+      />
+
+      {/* Owners Manager */}
+      <OwnersManager
+        isOpen={showOwnersManager}
+        onClose={() => setShowOwnersManager(false)}
+        owners={owners}
       />
     </>
   );
