@@ -11,7 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { KanbanCard } from "./kanban-card";
-import type { Column, Card } from "@shared/schema";
+import type { Column, Card, Owner, Project } from "@shared/schema";
 
 interface KanbanColumnProps {
   column: Column;
@@ -21,6 +21,8 @@ interface KanbanColumnProps {
   onUpdateColumn: (id: number, title: string) => void;
   onDeleteColumn: (id: number) => void;
   canDelete: boolean;
+  owners: Owner[];
+  projects: Project[];
 }
 
 const columnIndicatorColors: Record<string, string> = {
@@ -41,7 +43,9 @@ export function KanbanColumn({
   onAddCard, 
   onUpdateColumn, 
   onDeleteColumn,
-  canDelete 
+  canDelete,
+  owners,
+  projects
 }: KanbanColumnProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [title, setTitle] = useState(column.title);
@@ -141,6 +145,8 @@ export function KanbanColumn({
                       card={card}
                       onEdit={onEditCard}
                       isDragging={snapshot.isDragging}
+                      owners={owners}
+                      projects={projects}
                     />
                   </div>
                 )}

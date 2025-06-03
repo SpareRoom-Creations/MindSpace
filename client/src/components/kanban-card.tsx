@@ -109,7 +109,10 @@ export function KanbanCard({ card, onEdit, isDragging, owners = [], projects = [
         
         {card.owner && (
           <div className="flex items-center space-x-1">
-            <div className={`w-5 h-5 rounded-full flex items-center justify-center ${getOwnerColor(card.owner)}`}>
+            <div 
+              className="w-5 h-5 rounded-full flex items-center justify-center"
+              style={{ backgroundColor: getOwnerColor(card.owner, owners) }}
+            >
               <span className="text-white text-xs font-medium">
                 {getInitials(card.owner)}
               </span>
