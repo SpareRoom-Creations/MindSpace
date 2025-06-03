@@ -41,6 +41,12 @@ export interface IStorage {
   createProject(project: InsertProject): Promise<Project>;
   updateProject(update: UpdateProject): Promise<Project>;
   deleteProject(id: number): Promise<void>;
+
+  // Owners
+  getOwners(): Promise<Owner[]>;
+  createOwner(owner: InsertOwner): Promise<Owner>;
+  updateOwner(update: UpdateOwner): Promise<Owner>;
+  deleteOwner(id: number): Promise<void>;
   
   // Combined
   getKanbanData(): Promise<KanbanData>;
@@ -303,17 +309,63 @@ export class DatabaseStorage implements IStorage {
     await db.delete(projects).where(eq(projects.id, id));
   }
 
+  async getOwners(): Promise<Owner[]> {
+    return await db.select().from(owners).orderBy(owners.name);
+  }
+
+  async createOwner(insertOwner: InsertOwner): Promise<Owner> {
+    const [owner] = await db
+      .insert(owners)
+      .values(insertOwner)
+      .returning();
+    return owner;
+  }
+
+  async updateOwner(update: UpdateOwner): Promise<Owner> {
+    const [owner] = await db
+      .update(owners)
+      .set(update)
+      .where(eq(owners.id, update.id))
+      .returning();
+    
+    if (!owner) {
+      throw new Error("Owner not found");
+    }
+    
+    return owner;
+  }
+
+  async deleteOwner(id: number): Promise<void> {
+    // First check if any cards are using this owner
+    const cardsUsingOwner = await db
+      .select()
+      .from(cards)
+      .where(eq(cards.owner, id.toString()));
+
+    if (cardsUsingOwner.length > 0) {
+      // Update cards to remove the owner reference
+      await db
+        .update(cards)
+        .set({ owner: null })
+        .where(eq(cards.owner, id.toString()));
+    }
+
+    await db.delete(owners).where(eq(owners.id, id));
+  }
+
   async getKanbanData(): Promise<KanbanData> {
-    const [columnsData, cardsData, projectsData] = await Promise.all([
+    const [columnsData, cardsData, projectsData, ownersData] = await Promise.all([
       this.getColumns(),
       this.getCards(),
-      this.getProjects()
+      this.getProjects(),
+      this.getOwners()
     ]);
     
     return { 
       columns: columnsData, 
       cards: cardsData,
-      projects: projectsData
+      projects: projectsData,
+      owners: ownersData
     };
   }
 
@@ -335,6 +387,19 @@ export class DatabaseStorage implements IStorage {
     for (const proj of defaultProjects) {
       const project = await this.createProject(proj);
       createdProjects.push(project);
+    }
+
+    // Create default owners
+    const defaultOwners = [
+      { name: "John Smith", email: "john@example.com" },
+      { name: "Sarah Johnson", email: "sarah@example.com" },
+      { name: "Mike Chen", email: "mike@example.com" }
+    ];
+
+    const createdOwners = [];
+    for (const owner of defaultOwners) {
+      const createdOwner = await this.createOwner(owner);
+      createdOwners.push(createdOwner);
     }
 
     // Create default columns
