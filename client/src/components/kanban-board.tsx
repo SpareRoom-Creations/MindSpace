@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { KanbanColumn } from "./kanban-column";
 import { CardModal } from "./card-modal";
 import { FilterSidebar } from "./filter-sidebar";
+import { ProjectsManager } from "./projects-manager";
 import { 
   useKanbanData, 
   useCreateColumn, 
@@ -74,6 +75,7 @@ export function KanbanBoard() {
   const [showCardModal, setShowCardModal] = useState(false);
   const [showColumnModal, setShowColumnModal] = useState(false);
   const [showFilterSidebar, setShowFilterSidebar] = useState(false);
+  const [showProjectsManager, setShowProjectsManager] = useState(false);
   const [selectedCard, setSelectedCard] = useState<Card | null>(null);
   const [selectedColumnId, setSelectedColumnId] = useState<number | undefined>();
   const [newColumnTitle, setNewColumnTitle] = useState("");
@@ -218,6 +220,7 @@ export function KanbanBoard() {
   }
 
   const columns = kanbanData?.columns || [];
+  const projects = kanbanData?.projects || [];
   const cards = filteredCards;
 
   return (
@@ -298,6 +301,7 @@ export function KanbanBoard() {
         onClose={handleCloseCardModal}
         card={selectedCard}
         columns={columns}
+        projects={projects}
         defaultColumnId={selectedColumnId}
       />
 

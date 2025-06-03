@@ -3,11 +3,14 @@ import { apiRequest } from "@/lib/queryClient";
 import type { 
   KanbanData, 
   Column, 
-  Card, 
+  Card,
+  Project,
   InsertColumn, 
   InsertCard, 
   UpdateCard, 
   UpdateColumn,
+  InsertProject,
+  UpdateProject,
   MoveCardRequest
 } from "@shared/schema";
 
@@ -108,6 +111,51 @@ export function useMoveCard() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/kanban"] });
+    },
+  });
+}
+
+// Projects hooks
+export function useCreateProject() {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: async (project: InsertProject): Promise<Project> => {
+      const res = await apiRequest("POST", "/api/projects", project);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/kanban"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
+    },
+  });
+}
+
+export function useUpdateProject() {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: async (update: UpdateProject): Promise<Project> => {
+      const res = await apiRequest("PUT", `/api/projects/${update.id}`, update);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/kanban"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
+    },
+  });
+}
+
+export function useDeleteProject() {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: async (id: number): Promise<void> => {
+      await apiRequest("DELETE", `/api/projects/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/kanban"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
     },
   });
 }
