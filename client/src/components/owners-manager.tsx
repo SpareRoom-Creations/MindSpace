@@ -96,7 +96,7 @@ export function OwnersManager({ isOpen, onClose, owners }: OwnersManagerProps) {
       });
       
       setEditingOwner(null);
-      setFormData({ name: "", email: "" });
+      setFormData({ name: "", email: "", color: "#6B7280" });
     } catch (error) {
       toast({
         title: "Error",
@@ -128,7 +128,7 @@ export function OwnersManager({ isOpen, onClose, owners }: OwnersManagerProps) {
   const handleClose = () => {
     setShowCreateForm(false);
     setEditingOwner(null);
-    setFormData({ name: "", email: "" });
+    setFormData({ name: "", email: "", color: "#6B7280" });
     onClose();
   };
 
@@ -189,6 +189,23 @@ export function OwnersManager({ isOpen, onClose, owners }: OwnersManagerProps) {
                     />
                   </div>
                 </div>
+
+                <div>
+                  <Label>Owner Color</Label>
+                  <div className="flex flex-wrap gap-2 mt-2">
+                    {colorOptions.map((color) => (
+                      <button
+                        key={color}
+                        type="button"
+                        className={`w-8 h-8 rounded-full border-2 ${
+                          formData.color === color ? "border-gray-800" : "border-gray-300"
+                        }`}
+                        style={{ backgroundColor: color }}
+                        onClick={() => setFormData(prev => ({ ...prev, color }))}
+                      />
+                    ))}
+                  </div>
+                </div>
                 
                 <div className="flex space-x-2">
                   <Button
@@ -201,7 +218,7 @@ export function OwnersManager({ isOpen, onClose, owners }: OwnersManagerProps) {
                     variant="outline"
                     onClick={() => {
                       setShowCreateForm(false);
-                      setFormData({ name: "", email: "" });
+                      setFormData({ name: "", email: "", color: "#6B7280" });
                     }}
                   >
                     Cancel
@@ -294,6 +311,23 @@ export function OwnersManager({ isOpen, onClose, owners }: OwnersManagerProps) {
                   placeholder="Enter email address"
                 />
               </div>
+
+              <div>
+                <Label>Owner Color</Label>
+                <div className="flex flex-wrap gap-2 mt-2">
+                  {colorOptions.map((color) => (
+                    <button
+                      key={color}
+                      type="button"
+                      className={`w-8 h-8 rounded-full border-2 ${
+                        formData.color === color ? "border-gray-800" : "border-gray-300"
+                      }`}
+                      style={{ backgroundColor: color }}
+                      onClick={() => setFormData(prev => ({ ...prev, color }))}
+                    />
+                  ))}
+                </div>
+              </div>
               
               <div className="flex space-x-2 pt-4">
                 <Button
@@ -306,7 +340,7 @@ export function OwnersManager({ isOpen, onClose, owners }: OwnersManagerProps) {
                   variant="outline"
                   onClick={() => {
                     setEditingOwner(null);
-                    setFormData({ name: "", email: "" });
+                    setFormData({ name: "", email: "", color: "#6B7280" });
                   }}
                 >
                   Cancel
