@@ -297,6 +297,8 @@ export function KanbanBoard() {
                   onUpdateColumn={handleUpdateColumn}
                   onDeleteColumn={handleDeleteColumn}
                   canDelete={columns.length > 1}
+                  owners={owners}
+                  projects={projects}
                 />
               );
             })}

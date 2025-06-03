@@ -246,8 +246,13 @@ export function OwnersManager({ isOpen, onClose, owners }: OwnersManagerProps) {
                     className="flex items-center justify-between p-3 border rounded-lg hover:bg-gray-50"
                   >
                     <div className="flex items-center space-x-3">
-                      <div className="w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center">
-                        <User className="h-4 w-4 text-gray-600" />
+                      <div 
+                        className="w-8 h-8 rounded-full flex items-center justify-center"
+                        style={{ backgroundColor: owner.color || "#6B7280" }}
+                      >
+                        <span className="text-white text-xs font-medium">
+                          {owner.name.split(" ").map(n => n[0]).join("").toUpperCase()}
+                        </span>
                       </div>
                       <div>
                         <span className="font-medium">{owner.name}</span>
