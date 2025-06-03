@@ -15,6 +15,13 @@ export const projects = pgTable("projects", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export const owners = pgTable("owners", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull().unique(),
+  email: text("email"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export const cards = pgTable("cards", {
   id: serial("id").primaryKey(),
   title: text("title").notNull(),
@@ -31,6 +38,11 @@ export const insertColumnSchema = createInsertSchema(columns).omit({
 });
 
 export const insertProjectSchema = createInsertSchema(projects).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertOwnerSchema = createInsertSchema(owners).omit({
   id: true,
   createdAt: true,
 });
@@ -57,13 +69,22 @@ export const updateProjectSchema = createInsertSchema(projects).omit({
   id: z.number(),
 });
 
+export const updateOwnerSchema = createInsertSchema(owners).omit({
+  createdAt: true,
+}).partial().extend({
+  id: z.number(),
+});
+
 export type InsertProject = z.infer<typeof insertProjectSchema>;
+export type InsertOwner = z.infer<typeof insertOwnerSchema>;
 export type InsertColumn = z.infer<typeof insertColumnSchema>;
 export type InsertCard = z.infer<typeof insertCardSchema>;
 export type UpdateCard = z.infer<typeof updateCardSchema>;
 export type UpdateColumn = z.infer<typeof updateColumnSchema>;
 export type UpdateProject = z.infer<typeof updateProjectSchema>;
+export type UpdateOwner = z.infer<typeof updateOwnerSchema>;
 export type Project = typeof projects.$inferSelect;
+export type Owner = typeof owners.$inferSelect;
 export type Column = typeof columns.$inferSelect;
 export type Card = typeof cards.$inferSelect;
 
@@ -71,6 +92,7 @@ export interface KanbanData {
   columns: Column[];
   cards: Card[];
   projects: Project[];
+  owners: Owner[];
 }
 
 export interface MoveCardRequest {
