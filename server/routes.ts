@@ -1,0 +1,154 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import { storage } from "./storage";
+import { 
+  insertColumnSchema, 
+  insertCardSchema, 
+  updateCardSchema, 
+  updateColumnSchema,
+  type MoveCardRequest
+} from "@shared/schema";
+import { z } from "zod";
+
+const moveCardSchema = z.object({
+  cardId: z.number(),
+  targetColumnId: z.number(),
+  targetPosition: z.number(),
+});
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  // Get all kanban data
+  app.get("/api/kanban", async (req, res) => {
+    try {
+      const data = await storage.getKanbanData();
+      res.json(data);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch kanban data" });
+    }
+  });
+
+  // Columns endpoints
+  app.get("/api/columns", async (req, res) => {
+    try {
+      const columns = await storage.getColumns();
+      res.json(columns);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch columns" });
+    }
+  });
+
+  app.post("/api/columns", async (req, res) => {
+    try {
+      const column = insertColumnSchema.parse(req.body);
+      const created = await storage.createColumn(column);
+      res.status(201).json(created);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ message: "Invalid column data", errors: error.errors });
+      } else {
+        res.status(500).json({ message: "Failed to create column" });
+      }
+    }
+  });
+
+  app.put("/api/columns/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const updates = updateColumnSchema.parse({ ...req.body, id });
+      const updated = await storage.updateColumn(updates);
+      res.json(updated);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ message: "Invalid column data", errors: error.errors });
+      } else {
+        res.status(500).json({ message: "Failed to update column" });
+      }
+    }
+  });
+
+  app.delete("/api/columns/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteColumn(id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete column" });
+    }
+  });
+
+  // Cards endpoints
+  app.get("/api/cards", async (req, res) => {
+    try {
+      const cards = await storage.getCards();
+      res.json(cards);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch cards" });
+    }
+  });
+
+  app.get("/api/cards/column/:columnId", async (req, res) => {
+    try {
+      const columnId = parseInt(req.params.columnId);
+      const cards = await storage.getCardsByColumn(columnId);
+      res.json(cards);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch cards" });
+    }
+  });
+
+  app.post("/api/cards", async (req, res) => {
+    try {
+      const card = insertCardSchema.parse(req.body);
+      const created = await storage.createCard(card);
+      res.status(201).json(created);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ message: "Invalid card data", errors: error.errors });
+      } else {
+        res.status(500).json({ message: "Failed to create card" });
+      }
+    }
+  });
+
+  app.put("/api/cards/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const updates = updateCardSchema.parse({ ...req.body, id });
+      const updated = await storage.updateCard(updates);
+      res.json(updated);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ message: "Invalid card data", errors: error.errors });
+      } else {
+        res.status(500).json({ message: "Failed to update card" });
+      }
+    }
+  });
+
+  app.delete("/api/cards/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteCard(id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete card" });
+    }
+  });
+
+  app.post("/api/cards/move", async (req, res) => {
+    try {
+      const moveRequest = moveCardSchema.parse(req.body);
+      await storage.moveCard(moveRequest);
+      res.status(200).json({ message: "Card moved successfully" });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ message: "Invalid move request", errors: error.errors });
+      } else {
+        res.status(500).json({ message: "Failed to move card" });
+      }
+    }
+  });
+
+  const httpServer = createServer(app);
+  return httpServer;
+}

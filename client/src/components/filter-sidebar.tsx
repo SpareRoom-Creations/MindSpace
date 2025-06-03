@@ -1,0 +1,189 @@
+import { useState } from "react";
+import { X, Filter } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { 
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+import type { Column } from "@shared/schema";
+
+interface FilterSidebarProps {
+  isOpen: boolean;
+  onClose: () => void;
+  columns: Column[];
+  filters: {
+    column: string;
+    project: string;
+    owner: string;
+    dueDate: string;
+  };
+  onFiltersChange: (filters: any) => void;
+}
+
+const projects = [
+  "Website Redesign",
+  "Mobile App", 
+  "Marketing Campaign"
+];
+
+const owners = [
+  "John Smith",
+  "Sarah Johnson",
+  "Mike Chen"
+];
+
+const dueDateOptions = [
+  { value: "overdue", label: "Overdue" },
+  { value: "this-week", label: "This Week" },
+  { value: "next-week", label: "Next Week" },
+  { value: "this-month", label: "This Month" }
+];
+
+export function FilterSidebar({ 
+  isOpen, 
+  onClose, 
+  columns, 
+  filters, 
+  onFiltersChange 
+}: FilterSidebarProps) {
+  const [localFilters, setLocalFilters] = useState(filters);
+
+  const handleApplyFilters = () => {
+    onFiltersChange(localFilters);
+    onClose();
+  };
+
+  const handleClearFilters = () => {
+    const emptyFilters = {
+      column: "",
+      project: "",
+      owner: "",
+      dueDate: ""
+    };
+    setLocalFilters(emptyFilters);
+    onFiltersChange(emptyFilters);
+  };
+
+  return (
+    <div className={`fixed top-16 right-0 h-full w-80 bg-white shadow-xl transform transition-transform duration-300 z-30 border-l border-gray-200 ${
+      isOpen ? "translate-x-0" : "translate-x-full"
+    }`}>
+      <div className="p-6">
+        <div className="flex items-center justify-between mb-6">
+          <h2 className="text-lg font-semibold text-gray-900 flex items-center">
+            <Filter className="h-5 w-5 mr-2" />
+            Filters
+          </h2>
+          <Button variant="ghost" size="sm" onClick={onClose}>
+            <X className="h-5 w-5 text-gray-500" />
+          </Button>
+        </div>
+        
+        <div className="space-y-6">
+          {/* Filter by Column */}
+          <div>
+            <Label className="text-sm font-medium text-gray-700 mb-2">Column</Label>
+            <Select 
+              value={localFilters.column} 
+              onValueChange={(value) => setLocalFilters(prev => ({ ...prev, column: value }))}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="All Columns" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="">All Columns</SelectItem>
+                {columns.map(column => (
+                  <SelectItem key={column.id} value={column.id.toString()}>
+                    {column.title}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          
+          {/* Filter by Project */}
+          <div>
+            <Label className="text-sm font-medium text-gray-700 mb-2">Project</Label>
+            <Select 
+              value={localFilters.project} 
+              onValueChange={(value) => setLocalFilters(prev => ({ ...prev, project: value }))}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="All Projects" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="">All Projects</SelectItem>
+                {projects.map(project => (
+                  <SelectItem key={project} value={project}>
+                    {project}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          
+          {/* Filter by Owner */}
+          <div>
+            <Label className="text-sm font-medium text-gray-700 mb-2">Owner</Label>
+            <Select 
+              value={localFilters.owner} 
+              onValueChange={(value) => setLocalFilters(prev => ({ ...prev, owner: value }))}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="All Owners" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="">All Owners</SelectItem>
+                {owners.map(owner => (
+                  <SelectItem key={owner} value={owner}>
+                    {owner}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          
+          {/* Filter by Due Date */}
+          <div>
+            <Label className="text-sm font-medium text-gray-700 mb-2">Due Date</Label>
+            <Select 
+              value={localFilters.dueDate} 
+              onValueChange={(value) => setLocalFilters(prev => ({ ...prev, dueDate: value }))}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="All Dates" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="">All Dates</SelectItem>
+                {dueDateOptions.map(option => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          
+          <div className="flex space-x-3 pt-4">
+            <Button 
+              onClick={handleApplyFilters}
+              className="flex-1"
+            >
+              Apply Filters
+            </Button>
+            <Button 
+              variant="outline" 
+              onClick={handleClearFilters}
+            >
+              Clear
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

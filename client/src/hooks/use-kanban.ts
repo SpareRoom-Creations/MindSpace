@@ -1,0 +1,113 @@
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import type { 
+  KanbanData, 
+  Column, 
+  Card, 
+  InsertColumn, 
+  InsertCard, 
+  UpdateCard, 
+  UpdateColumn,
+  MoveCardRequest
+} from "@shared/schema";
+
+export function useKanbanData() {
+  return useQuery<KanbanData>({
+    queryKey: ["/api/kanban"],
+  });
+}
+
+export function useCreateColumn() {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: async (column: InsertColumn): Promise<Column> => {
+      const res = await apiRequest("POST", "/api/columns", column);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/kanban"] });
+    },
+  });
+}
+
+export function useUpdateColumn() {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: async (update: UpdateColumn): Promise<Column> => {
+      const res = await apiRequest("PUT", `/api/columns/${update.id}`, update);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/kanban"] });
+    },
+  });
+}
+
+export function useDeleteColumn() {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: async (id: number): Promise<void> => {
+      await apiRequest("DELETE", `/api/columns/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/kanban"] });
+    },
+  });
+}
+
+export function useCreateCard() {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: async (card: InsertCard): Promise<Card> => {
+      const res = await apiRequest("POST", "/api/cards", card);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/kanban"] });
+    },
+  });
+}
+
+export function useUpdateCard() {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: async (update: UpdateCard): Promise<Card> => {
+      const res = await apiRequest("PUT", `/api/cards/${update.id}`, update);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/kanban"] });
+    },
+  });
+}
+
+export function useDeleteCard() {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: async (id: number): Promise<void> => {
+      await apiRequest("DELETE", `/api/cards/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/kanban"] });
+    },
+  });
+}
+
+export function useMoveCard() {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: async (moveRequest: MoveCardRequest): Promise<void> => {
+      await apiRequest("POST", "/api/cards/move", moveRequest);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/kanban"] });
+    },
+  });
+}
