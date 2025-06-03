@@ -27,19 +27,19 @@ interface Filters {
 
 function filterCards(cards: Card[], filters: Filters): Card[] {
   return cards.filter(card => {
-    if (filters.column && card.columnId.toString() !== filters.column) {
+    if (filters.column && filters.column !== "all" && card.columnId.toString() !== filters.column) {
       return false;
     }
     
-    if (filters.project && card.project !== filters.project) {
+    if (filters.project && filters.project !== "all" && card.project !== filters.project) {
       return false;
     }
     
-    if (filters.owner && card.owner !== filters.owner) {
+    if (filters.owner && filters.owner !== "all" && card.owner !== filters.owner) {
       return false;
     }
     
-    if (filters.dueDate) {
+    if (filters.dueDate && filters.dueDate !== "all") {
       const today = new Date();
       const cardDate = card.dueDate ? new Date(card.dueDate) : null;
       

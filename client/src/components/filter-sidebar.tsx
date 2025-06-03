@@ -95,7 +95,7 @@ export function FilterSidebar({
                 <SelectValue placeholder="All Columns" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">All Columns</SelectItem>
+                <SelectItem value="all">All Columns</SelectItem>
                 {columns.map(column => (
                   <SelectItem key={column.id} value={column.id.toString()}>
                     {column.title}
@@ -116,7 +116,7 @@ export function FilterSidebar({
                 <SelectValue placeholder="All Projects" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">All Projects</SelectItem>
+                <SelectItem value="all">All Projects</SelectItem>
                 {projects.map(project => (
                   <SelectItem key={project} value={project}>
                     {project}
@@ -137,7 +137,7 @@ export function FilterSidebar({
                 <SelectValue placeholder="All Owners" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">All Owners</SelectItem>
+                <SelectItem value="all">All Owners</SelectItem>
                 {owners.map(owner => (
                   <SelectItem key={owner} value={owner}>
                     {owner}
@@ -158,7 +158,7 @@ export function FilterSidebar({
                 <SelectValue placeholder="All Dates" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">All Dates</SelectItem>
+                <SelectItem value="all">All Dates</SelectItem>
                 {dueDateOptions.map(option => (
                   <SelectItem key={option.value} value={option.value}>
                     {option.label}

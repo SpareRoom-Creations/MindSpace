@@ -104,10 +104,10 @@ export function CardModal({
         const updateData: UpdateCard = {
           id: card.id,
           title: formData.title,
-          project: formData.project || null,
+          project: formData.project === "none" ? null : formData.project || null,
           description: formData.description || null,
           dueDate: formData.dueDate || null,
-          owner: formData.owner || null,
+          owner: formData.owner === "unassigned" ? null : formData.owner || null,
           columnId: formData.columnId
         };
         await updateCard.mutateAsync(updateData);
@@ -200,7 +200,7 @@ export function CardModal({
                 <SelectValue placeholder="Select project..." />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">No Project</SelectItem>
+                <SelectItem value="none">No Project</SelectItem>
                 {projects.map(project => (
                   <SelectItem key={project} value={project}>
                     {project}
@@ -251,7 +251,7 @@ export function CardModal({
                   <SelectValue placeholder="Unassigned" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">Unassigned</SelectItem>
+                  <SelectItem value="unassigned">Unassigned</SelectItem>
                   {owners.map(owner => (
                     <SelectItem key={owner} value={owner}>
                       {owner}
