@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/select";
 import { useCreateCard, useUpdateCard, useDeleteCard } from "@/hooks/use-kanban";
 import { useToast } from "@/hooks/use-toast";
-import type { Card, Column, Project, InsertCard, UpdateCard } from "@shared/schema";
+import type { Card, Column, Project, Owner, InsertCard, UpdateCard } from "@shared/schema";
 
 interface CardModalProps {
   isOpen: boolean;
@@ -27,14 +27,9 @@ interface CardModalProps {
   card?: Card | null;
   columns: Column[];
   projects: Project[];
+  owners: Owner[];
   defaultColumnId?: number;
 }
-
-const owners = [
-  "John Smith",
-  "Sarah Johnson", 
-  "Mike Chen"
-];
 
 export function CardModal({ 
   isOpen, 
@@ -42,6 +37,7 @@ export function CardModal({
   card, 
   columns,
   projects,
+  owners,
   defaultColumnId 
 }: CardModalProps) {
   const [formData, setFormData] = useState({
@@ -247,9 +243,9 @@ export function CardModal({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="unassigned">Unassigned</SelectItem>
-                  {owners.map(owner => (
-                    <SelectItem key={owner} value={owner}>
-                      {owner}
+                  {(owners || []).map(owner => (
+                    <SelectItem key={owner.id.toString()} value={owner.name}>
+                      {owner.name}
                     </SelectItem>
                   ))}
                 </SelectContent>

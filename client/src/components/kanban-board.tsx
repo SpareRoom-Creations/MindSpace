@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { DragDropContext, type DragResult } from "@/lib/dnd";
-import { Plus, Filter, LayoutGrid, Settings } from "lucide-react";
+import { Plus, Filter, LayoutGrid, Settings, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -9,6 +9,7 @@ import { KanbanColumn } from "./kanban-column";
 import { CardModal } from "./card-modal";
 import { FilterSidebar } from "./filter-sidebar";
 import { ProjectsManager } from "./projects-manager";
+import { OwnersManager } from "./owners-manager";
 import { 
   useKanbanData, 
   useCreateColumn, 
@@ -76,6 +77,7 @@ export function KanbanBoard() {
   const [showColumnModal, setShowColumnModal] = useState(false);
   const [showFilterSidebar, setShowFilterSidebar] = useState(false);
   const [showProjectsManager, setShowProjectsManager] = useState(false);
+  const [showOwnersManager, setShowOwnersManager] = useState(false);
   const [selectedCard, setSelectedCard] = useState<Card | null>(null);
   const [selectedColumnId, setSelectedColumnId] = useState<number | undefined>();
   const [newColumnTitle, setNewColumnTitle] = useState("");
@@ -221,6 +223,7 @@ export function KanbanBoard() {
 
   const columns = kanbanData?.columns || [];
   const projects = kanbanData?.projects || [];
+  const owners = kanbanData?.owners || [];
   const cards = filteredCards;
 
   return (
@@ -255,6 +258,15 @@ export function KanbanBoard() {
               >
                 <Settings className="h-4 w-4" />
                 <span>Projects</span>
+              </Button>
+              
+              <Button
+                variant="outline"
+                onClick={() => setShowOwnersManager(true)}
+                className="flex items-center space-x-2"
+              >
+                <Users className="h-4 w-4" />
+                <span>Owners</span>
               </Button>
               
               <Button onClick={() => handleAddCard(columns[0]?.id || 1)}>

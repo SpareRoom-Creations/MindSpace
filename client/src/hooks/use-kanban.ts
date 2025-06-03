@@ -162,3 +162,45 @@ export function useDeleteProject() {
     },
   });
 }
+
+export function useCreateOwner() {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: async (owner: InsertOwner): Promise<Owner> => {
+      return await apiRequest("POST", "/api/owners", owner);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/kanban"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/owners"] });
+    },
+  });
+}
+
+export function useUpdateOwner() {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: async (update: UpdateOwner): Promise<Owner> => {
+      return await apiRequest("PATCH", `/api/owners/${update.id}`, update);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/kanban"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/owners"] });
+    },
+  });
+}
+
+export function useDeleteOwner() {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: async (id: number): Promise<void> => {
+      await apiRequest("DELETE", `/api/owners/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/kanban"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/owners"] });
+    },
+  });
+}
