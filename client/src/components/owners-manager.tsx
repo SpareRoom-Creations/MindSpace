@@ -17,7 +17,20 @@ interface OwnersManagerProps {
 export function OwnersManager({ isOpen, onClose, owners }: OwnersManagerProps) {
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [editingOwner, setEditingOwner] = useState<Owner | null>(null);
-  const [formData, setFormData] = useState({ name: "", email: "" });
+  const [formData, setFormData] = useState({ name: "", email: "", color: "#6B7280" });
+
+  const colorOptions = [
+    "#6B7280", // Gray
+    "#3B82F6", // Blue
+    "#10B981", // Emerald
+    "#8B5CF6", // Purple
+    "#F59E0B", // Amber
+    "#EF4444", // Red
+    "#EC4899", // Pink
+    "#06B6D4", // Cyan
+    "#84CC16", // Lime
+    "#F97316", // Orange
+  ];
 
   const createOwner = useCreateOwner();
   const updateOwner = useUpdateOwner();
@@ -38,6 +51,7 @@ export function OwnersManager({ isOpen, onClose, owners }: OwnersManagerProps) {
       const ownerData: InsertOwner = {
         name: formData.name.trim(),
         email: formData.email.trim() || undefined,
+        color: formData.color,
       };
 
       await createOwner.mutateAsync(ownerData);
@@ -47,7 +61,7 @@ export function OwnersManager({ isOpen, onClose, owners }: OwnersManagerProps) {
         description: "Owner created successfully",
       });
       
-      setFormData({ name: "", email: "" });
+      setFormData({ name: "", email: "", color: "#6B7280" });
       setShowCreateForm(false);
     } catch (error) {
       toast({
@@ -60,7 +74,7 @@ export function OwnersManager({ isOpen, onClose, owners }: OwnersManagerProps) {
 
   const handleEdit = (owner: Owner) => {
     setEditingOwner(owner);
-    setFormData({ name: owner.name, email: owner.email || "" });
+    setFormData({ name: owner.name, email: owner.email || "", color: owner.color || "#6B7280" });
   };
 
   const handleUpdate = async () => {
@@ -71,6 +85,7 @@ export function OwnersManager({ isOpen, onClose, owners }: OwnersManagerProps) {
         id: editingOwner.id,
         name: formData.name.trim(),
         email: formData.email.trim() || undefined,
+        color: formData.color,
       };
 
       await updateOwner.mutateAsync(updateData);

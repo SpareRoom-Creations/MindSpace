@@ -19,6 +19,7 @@ export const owners = pgTable("owners", {
   id: serial("id").primaryKey(),
   name: text("name").notNull().unique(),
   email: text("email"),
+  color: text("color").default("#6B7280"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
