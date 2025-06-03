@@ -59,10 +59,10 @@ export function FilterSidebar({
 
   const handleClearFilters = () => {
     const emptyFilters = {
-      column: "",
-      project: "",
-      owner: "",
-      dueDate: ""
+      column: "all",
+      project: "all",
+      owner: "all",
+      dueDate: "all"
     };
     setLocalFilters(emptyFilters);
     onFiltersChange(emptyFilters);

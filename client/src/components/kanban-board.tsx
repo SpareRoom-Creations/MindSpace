@@ -78,10 +78,10 @@ export function KanbanBoard() {
   const [selectedColumnId, setSelectedColumnId] = useState<number | undefined>();
   const [newColumnTitle, setNewColumnTitle] = useState("");
   const [filters, setFilters] = useState<Filters>({
-    column: "",
-    project: "",
-    owner: "",
-    dueDate: ""
+    column: "all",
+    project: "all",
+    owner: "all",
+    dueDate: "all"
   });
 
   const { data: kanbanData, isLoading } = useKanbanData();

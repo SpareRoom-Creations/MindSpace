@@ -69,19 +69,19 @@ export function CardModal({
     if (card) {
       setFormData({
         title: card.title,
-        project: card.project || "",
+        project: card.project || "none",
         description: card.description || "",
         dueDate: card.dueDate || "",
-        owner: card.owner || "",
+        owner: card.owner || "unassigned",
         columnId: card.columnId
       });
     } else {
       setFormData({
         title: "",
-        project: "",
+        project: "none",
         description: "",
         dueDate: "",
-        owner: "",
+        owner: "unassigned",
         columnId: defaultColumnId || (columns[0]?.id ?? 1)
       });
     }
@@ -122,10 +122,10 @@ export function CardModal({
         
         const insertData: InsertCard = {
           title: formData.title,
-          project: formData.project || null,
+          project: formData.project === "none" ? null : formData.project || null,
           description: formData.description || null,
           dueDate: formData.dueDate || null,
-          owner: formData.owner || null,
+          owner: formData.owner === "unassigned" ? null : formData.owner || null,
           columnId: formData.columnId,
           position: maxPosition
         };
