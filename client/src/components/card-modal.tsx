@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { VoiceInputField, VoiceTextArea } from "@/components/ui/voice-input";
 import { 
   Select,
   SelectContent,
@@ -170,13 +171,10 @@ export function CardModal({
             <Label htmlFor="title" className="text-sm font-medium text-gray-700 mb-2">
               Title *
             </Label>
-            <Input
-              id="title"
-              type="text"
+            <VoiceInputField
               value={formData.title}
-              onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
-              placeholder="Enter card title..."
-              required
+              onChange={(value) => setFormData(prev => ({ ...prev, title: value }))}
+              placeholder="Enter card title or use voice input..."
             />
           </div>
           
@@ -206,13 +204,11 @@ export function CardModal({
             <Label htmlFor="description" className="text-sm font-medium text-gray-700 mb-2">
               Description
             </Label>
-            <Textarea
-              id="description"
-              rows={4}
+            <VoiceTextArea
               value={formData.description}
-              onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
-              placeholder="Add a description..."
-              className="resize-none"
+              onChange={(value) => setFormData(prev => ({ ...prev, description: value }))}
+              placeholder="Add a description or use voice input..."
+              rows={4}
             />
           </div>
           
