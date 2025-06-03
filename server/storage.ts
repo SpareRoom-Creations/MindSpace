@@ -10,6 +10,8 @@ import {
   type KanbanData,
   type MoveCardRequest
 } from "@shared/schema";
+import { db } from "./db";
+import { eq, desc, max } from "drizzle-orm";
 
 export interface IStorage {
   // Columns
@@ -30,23 +32,238 @@ export interface IStorage {
   getKanbanData(): Promise<KanbanData>;
 }
 
-export class MemStorage implements IStorage {
-  private columns: Map<number, Column>;
-  private cards: Map<number, Card>;
-  private currentColumnId: number;
-  private currentCardId: number;
-
-  constructor() {
-    this.columns = new Map();
-    this.cards = new Map();
-    this.currentColumnId = 1;
-    this.currentCardId = 1;
-    
-    // Initialize with default columns
-    this.initializeDefaultData();
+export class DatabaseStorage implements IStorage {
+  async getColumns(): Promise<Column[]> {
+    return await db.select().from(columns).orderBy(columns.position);
   }
 
-  private initializeDefaultData() {
+  async createColumn(insertColumn: InsertColumn): Promise<Column> {
+    const [column] = await db
+      .insert(columns)
+      .values(insertColumn)
+      .returning();
+    return column;
+  }
+
+  async updateColumn(update: UpdateColumn): Promise<Column> {
+    const [column] = await db
+      .update(columns)
+      .set(update)
+      .where(eq(columns.id, update.id))
+      .returning();
+    
+    if (!column) {
+      throw new Error("Column not found");
+    }
+    
+    return column;
+  }
+
+  async deleteColumn(id: number): Promise<void> {
+    // Check if this column exists
+    const columnToDelete = await db
+      .select()
+      .from(columns)
+      .where(eq(columns.id, id));
+    
+    if (columnToDelete.length === 0) {
+      throw new Error("Column not found");
+    }
+
+    // Check total number of columns
+    const allColumns = await db.select().from(columns);
+    if (allColumns.length <= 1) {
+      throw new Error("Cannot delete the last column");
+    }
+
+    // Get the first available column (that's not the one being deleted)
+    const targetColumn = await db
+      .select()
+      .from(columns)
+      .orderBy(columns.position)
+      .limit(2);
+
+    const availableColumn = targetColumn.find(col => col.id !== id);
+    
+    if (availableColumn) {
+      // Get max position in target column
+      const maxPositionResult = await db
+        .select({ maxPos: max(cards.position) })
+        .from(cards)
+        .where(eq(cards.columnId, availableColumn.id));
+
+      const maxPosition = maxPositionResult[0]?.maxPos ?? -1;
+
+      // Move all cards from deleted column to target column
+      await db
+        .update(cards)
+        .set({ 
+          columnId: availableColumn.id,
+          position: maxPosition + 1
+        })
+        .where(eq(cards.columnId, id));
+    }
+
+    // Delete the column
+    await db.delete(columns).where(eq(columns.id, id));
+  }
+
+  async getCards(): Promise<Card[]> {
+    return await db.select().from(cards);
+  }
+
+  async getCardsByColumn(columnId: number): Promise<Card[]> {
+    return await db
+      .select()
+      .from(cards)
+      .where(eq(cards.columnId, columnId))
+      .orderBy(cards.position);
+  }
+
+  async createCard(insertCard: InsertCard): Promise<Card> {
+    // Get max position in the target column
+    const maxPositionResult = await db
+      .select({ maxPos: max(cards.position) })
+      .from(cards)
+      .where(eq(cards.columnId, insertCard.columnId));
+
+    const maxPosition = maxPositionResult[0]?.maxPos ?? -1;
+
+    const [card] = await db
+      .insert(cards)
+      .values({
+        ...insertCard,
+        position: maxPosition + 1
+      })
+      .returning();
+    
+    return card;
+  }
+
+  async updateCard(update: UpdateCard): Promise<Card> {
+    const [card] = await db
+      .update(cards)
+      .set(update)
+      .where(eq(cards.id, update.id))
+      .returning();
+    
+    if (!card) {
+      throw new Error("Card not found");
+    }
+    
+    return card;
+  }
+
+  async deleteCard(id: number): Promise<void> {
+    // Get the card to find its column
+    const cardToDelete = await db
+      .select()
+      .from(cards)
+      .where(eq(cards.id, id));
+
+    if (cardToDelete.length === 0) {
+      throw new Error("Card not found");
+    }
+
+    const card = cardToDelete[0];
+
+    // Delete the card
+    await db.delete(cards).where(eq(cards.id, id));
+
+    // Reorder remaining cards in the same column
+    const remainingCards = await db
+      .select()
+      .from(cards)
+      .where(eq(cards.columnId, card.columnId))
+      .orderBy(cards.position);
+
+    // Update positions
+    for (let i = 0; i < remainingCards.length; i++) {
+      await db
+        .update(cards)
+        .set({ position: i })
+        .where(eq(cards.id, remainingCards[i].id));
+    }
+  }
+
+  async moveCard(request: MoveCardRequest): Promise<void> {
+    // Get the card being moved
+    const cardToMove = await db
+      .select()
+      .from(cards)
+      .where(eq(cards.id, request.cardId));
+
+    if (cardToMove.length === 0) {
+      throw new Error("Card not found");
+    }
+
+    const card = cardToMove[0];
+    const oldColumnId = card.columnId;
+
+    // Update the card's column and position
+    await db
+      .update(cards)
+      .set({
+        columnId: request.targetColumnId,
+        position: request.targetPosition
+      })
+      .where(eq(cards.id, request.cardId));
+
+    // If moving between different columns, reorder the old column
+    if (oldColumnId !== request.targetColumnId) {
+      const oldColumnCards = await db
+        .select()
+        .from(cards)
+        .where(eq(cards.columnId, oldColumnId))
+        .orderBy(cards.position);
+
+      for (let i = 0; i < oldColumnCards.length; i++) {
+        await db
+          .update(cards)
+          .set({ position: i })
+          .where(eq(cards.id, oldColumnCards[i].id));
+      }
+    }
+
+    // Reorder cards in the target column
+    const targetColumnCards = await db
+      .select()
+      .from(cards)
+      .where(eq(cards.columnId, request.targetColumnId))
+      .orderBy(cards.position);
+
+    // Remove the moved card from the list and insert it at the target position
+    const filteredCards = targetColumnCards.filter(c => c.id !== request.cardId);
+    filteredCards.splice(request.targetPosition, 0, card);
+
+    // Update all positions in the target column
+    for (let i = 0; i < filteredCards.length; i++) {
+      await db
+        .update(cards)
+        .set({ position: i })
+        .where(eq(cards.id, filteredCards[i].id));
+    }
+  }
+
+  async getKanbanData(): Promise<KanbanData> {
+    const [columnsData, cardsData] = await Promise.all([
+      this.getColumns(),
+      this.getCards()
+    ]);
+    
+    return { 
+      columns: columnsData, 
+      cards: cardsData 
+    };
+  }
+
+  async initializeDefaultData(): Promise<void> {
+    // Check if data already exists
+    const existingColumns = await this.getColumns();
+    if (existingColumns.length > 0) {
+      return; // Data already exists
+    }
+
     // Create default columns
     const defaultColumns = [
       { title: "To Do", position: 0 },
@@ -54,14 +271,11 @@ export class MemStorage implements IStorage {
       { title: "Done", position: 2 }
     ];
 
-    defaultColumns.forEach(col => {
-      const column: Column = { 
-        id: this.currentColumnId++, 
-        title: col.title, 
-        position: col.position 
-      };
-      this.columns.set(column.id, column);
-    });
+    const createdColumns = [];
+    for (const col of defaultColumns) {
+      const column = await this.createColumn(col);
+      createdColumns.push(column);
+    }
 
     // Create sample cards
     const sampleCards = [
@@ -71,7 +285,7 @@ export class MemStorage implements IStorage {
         project: "Website Redesign",
         dueDate: "2024-12-15",
         owner: "John Smith",
-        columnId: 1,
+        columnId: createdColumns[0].id,
         position: 0
       },
       {
@@ -80,7 +294,7 @@ export class MemStorage implements IStorage {
         project: "Mobile App",
         dueDate: "2024-12-12",
         owner: "Mike Chen",
-        columnId: 1,
+        columnId: createdColumns[0].id,
         position: 1
       },
       {
@@ -89,7 +303,7 @@ export class MemStorage implements IStorage {
         project: "Marketing Campaign",
         dueDate: "2024-12-20",
         owner: "Sarah Johnson",
-        columnId: 1,
+        columnId: createdColumns[0].id,
         position: 2
       },
       {
@@ -98,7 +312,7 @@ export class MemStorage implements IStorage {
         project: "Mobile App",
         dueDate: "2024-12-18",
         owner: "Mike Chen",
-        columnId: 2,
+        columnId: createdColumns[1].id,
         position: 0
       },
       {
@@ -107,7 +321,7 @@ export class MemStorage implements IStorage {
         project: "Marketing Campaign",
         dueDate: "2024-12-16",
         owner: "Sarah Johnson",
-        columnId: 2,
+        columnId: createdColumns[1].id,
         position: 1
       },
       {
@@ -116,159 +330,15 @@ export class MemStorage implements IStorage {
         project: "Website Redesign",
         dueDate: "2024-12-10",
         owner: "John Smith",
-        columnId: 3,
+        columnId: createdColumns[2].id,
         position: 0
       }
     ];
 
-    sampleCards.forEach(cardData => {
-      const card: Card = {
-        id: this.currentCardId++,
-        ...cardData
-      };
-      this.cards.set(card.id, card);
-    });
-  }
-
-  async getColumns(): Promise<Column[]> {
-    return Array.from(this.columns.values()).sort((a, b) => a.position - b.position);
-  }
-
-  async createColumn(insertColumn: InsertColumn): Promise<Column> {
-    const id = this.currentColumnId++;
-    const column: Column = { ...insertColumn, id };
-    this.columns.set(id, column);
-    return column;
-  }
-
-  async updateColumn(update: UpdateColumn): Promise<Column> {
-    const existing = this.columns.get(update.id);
-    if (!existing) {
-      throw new Error("Column not found");
+    for (const cardData of sampleCards) {
+      await db.insert(cards).values(cardData);
     }
-    
-    const updated: Column = { ...existing, ...update };
-    this.columns.set(update.id, updated);
-    return updated;
-  }
-
-  async deleteColumn(id: number): Promise<void> {
-    // Move all cards from this column to the first available column
-    const remainingColumns = Array.from(this.columns.values()).filter(c => c.id !== id);
-    if (remainingColumns.length === 0) {
-      throw new Error("Cannot delete the last column");
-    }
-
-    const targetColumn = remainingColumns[0];
-    const cardsInColumn = Array.from(this.cards.values()).filter(c => c.columnId === id);
-    
-    // Move cards to target column
-    cardsInColumn.forEach(card => {
-      const maxPosition = Math.max(...Array.from(this.cards.values())
-        .filter(c => c.columnId === targetColumn.id)
-        .map(c => c.position), -1);
-      
-      card.columnId = targetColumn.id;
-      card.position = maxPosition + 1;
-      this.cards.set(card.id, card);
-    });
-
-    this.columns.delete(id);
-  }
-
-  async getCards(): Promise<Card[]> {
-    return Array.from(this.cards.values());
-  }
-
-  async getCardsByColumn(columnId: number): Promise<Card[]> {
-    return Array.from(this.cards.values())
-      .filter(card => card.columnId === columnId)
-      .sort((a, b) => a.position - b.position);
-  }
-
-  async createCard(insertCard: InsertCard): Promise<Card> {
-    const id = this.currentCardId++;
-    const card: Card = { ...insertCard, id };
-    this.cards.set(id, card);
-    return card;
-  }
-
-  async updateCard(update: UpdateCard): Promise<Card> {
-    const existing = this.cards.get(update.id);
-    if (!existing) {
-      throw new Error("Card not found");
-    }
-    
-    const updated: Card = { ...existing, ...update };
-    this.cards.set(update.id, updated);
-    return updated;
-  }
-
-  async deleteCard(id: number): Promise<void> {
-    const card = this.cards.get(id);
-    if (!card) {
-      throw new Error("Card not found");
-    }
-
-    // Reorder remaining cards in the same column
-    const cardsInColumn = Array.from(this.cards.values())
-      .filter(c => c.columnId === card.columnId && c.id !== id)
-      .sort((a, b) => a.position - b.position);
-
-    cardsInColumn.forEach((c, index) => {
-      c.position = index;
-      this.cards.set(c.id, c);
-    });
-
-    this.cards.delete(id);
-  }
-
-  async moveCard(request: MoveCardRequest): Promise<void> {
-    const card = this.cards.get(request.cardId);
-    if (!card) {
-      throw new Error("Card not found");
-    }
-
-    const oldColumnId = card.columnId;
-    const oldPosition = card.position;
-
-    // Update card's column and position
-    card.columnId = request.targetColumnId;
-    card.position = request.targetPosition;
-    this.cards.set(card.id, card);
-
-    // Reorder cards in old column
-    if (oldColumnId !== request.targetColumnId) {
-      const oldColumnCards = Array.from(this.cards.values())
-        .filter(c => c.columnId === oldColumnId && c.id !== request.cardId)
-        .sort((a, b) => a.position - b.position);
-
-      oldColumnCards.forEach((c, index) => {
-        c.position = index;
-        this.cards.set(c.id, c);
-      });
-    }
-
-    // Reorder cards in new column
-    const newColumnCards = Array.from(this.cards.values())
-      .filter(c => c.columnId === request.targetColumnId && c.id !== request.cardId)
-      .sort((a, b) => a.position - b.position);
-
-    // Insert the moved card at the target position
-    newColumnCards.splice(request.targetPosition, 0, card);
-
-    // Update positions
-    newColumnCards.forEach((c, index) => {
-      c.position = index;
-      this.cards.set(c.id, c);
-    });
-  }
-
-  async getKanbanData(): Promise<KanbanData> {
-    const columns = await this.getColumns();
-    const cards = await this.getCards();
-    return { columns, cards };
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();
