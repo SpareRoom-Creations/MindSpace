@@ -145,6 +145,15 @@ export function ChecklistView({ columns, cards, owners, projects, onEditCard }: 
                           </div>
 
                           <div className="flex items-center space-x-3 flex-shrink-0">
+                            {card.priority && card.priority !== "medium" && (
+                              <span className={`w-2 h-2 rounded-full flex-shrink-0 ${
+                                card.priority === "low" ? "bg-blue-500" :
+                                card.priority === "high" ? "bg-orange-500" :
+                                card.priority === "urgent" ? "bg-red-500" :
+                                "bg-yellow-500"
+                              }`} title={card.priority} />
+                            )}
+
                             {card.project && (
                               <Badge
                                 variant="secondary"

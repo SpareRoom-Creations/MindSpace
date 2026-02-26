@@ -32,6 +32,13 @@ interface CardModalProps {
   defaultColumnId?: number;
 }
 
+const PRIORITY_OPTIONS = [
+  { value: "low", label: "Low", color: "bg-blue-100 text-blue-700" },
+  { value: "medium", label: "Medium", color: "bg-yellow-100 text-yellow-700" },
+  { value: "high", label: "High", color: "bg-orange-100 text-orange-700" },
+  { value: "urgent", label: "Urgent", color: "bg-red-100 text-red-700" },
+];
+
 export function CardModal({ 
   isOpen, 
   onClose, 
@@ -47,6 +54,7 @@ export function CardModal({
     description: "",
     dueDate: "",
     owner: "",
+    priority: "medium",
     columnId: defaultColumnId || (columns[0]?.id ?? 1)
   });
 
@@ -65,6 +73,7 @@ export function CardModal({
         description: card.description || "",
         dueDate: card.dueDate || "",
         owner: card.owner || "unassigned",
+        priority: card.priority || "medium",
         columnId: card.columnId
       });
     } else {
@@ -74,6 +83,7 @@ export function CardModal({
         description: "",
         dueDate: "",
         owner: "unassigned",
+        priority: "medium",
         columnId: defaultColumnId || (columns[0]?.id ?? 1)
       });
     }
@@ -100,6 +110,7 @@ export function CardModal({
           description: formData.description || null,
           dueDate: formData.dueDate || null,
           owner: formData.owner === "unassigned" ? null : formData.owner || null,
+          priority: formData.priority,
           columnId: formData.columnId
         };
         await updateCard.mutateAsync(updateData);
@@ -108,9 +119,7 @@ export function CardModal({
           description: "Card updated successfully"
         });
       } else {
-        // Get the highest position in the target column
-        const cardsInColumn = columns.find(c => c.id === formData.columnId);
-        const maxPosition = 0; // Will be handled by backend
+        const maxPosition = 0;
         
         const insertData: InsertCard = {
           title: formData.title,
@@ -118,6 +127,7 @@ export function CardModal({
           description: formData.description || null,
           dueDate: formData.dueDate || null,
           owner: formData.owner === "unassigned" ? null : formData.owner || null,
+          priority: formData.priority,
           columnId: formData.columnId,
           position: maxPosition
         };
@@ -166,7 +176,6 @@ export function CardModal({
         </DialogHeader>
         
         <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Title */}
           <div>
             <Label htmlFor="title" className="text-sm font-medium text-gray-700 mb-2">
               Title *
@@ -178,7 +187,6 @@ export function CardModal({
             />
           </div>
           
-          {/* Project */}
           <div>
             <Label className="text-sm font-medium text-gray-700 mb-2">Project</Label>
             <Select 
@@ -199,7 +207,6 @@ export function CardModal({
             </Select>
           </div>
           
-          {/* Description */}
           <div>
             <Label htmlFor="description" className="text-sm font-medium text-gray-700 mb-2">
               Description
@@ -212,9 +219,7 @@ export function CardModal({
             />
           </div>
           
-          {/* Due Date and Owner Row */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Due Date */}
             <div>
               <Label htmlFor="dueDate" className="text-sm font-medium text-gray-700 mb-2">
                 Due Date
@@ -227,7 +232,35 @@ export function CardModal({
               />
             </div>
             
-            {/* Owner */}
+            <div>
+              <Label className="text-sm font-medium text-gray-700 mb-2">Priority</Label>
+              <Select 
+                value={formData.priority} 
+                onValueChange={(value) => setFormData(prev => ({ ...prev, priority: value }))}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select priority..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {PRIORITY_OPTIONS.map(option => (
+                    <SelectItem key={option.value} value={option.value}>
+                      <div className="flex items-center space-x-2">
+                        <span className={`inline-block w-2 h-2 rounded-full ${
+                          option.value === "low" ? "bg-blue-500" :
+                          option.value === "medium" ? "bg-yellow-500" :
+                          option.value === "high" ? "bg-orange-500" :
+                          "bg-red-500"
+                        }`} />
+                        <span>{option.label}</span>
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <Label className="text-sm font-medium text-gray-700 mb-2">Owner</Label>
               <Select 
@@ -247,10 +280,7 @@ export function CardModal({
                 </SelectContent>
               </Select>
             </div>
-          </div>
-          
-          {/* Column Selection for new cards */}
-          {!isEditing && (
+
             <div>
               <Label className="text-sm font-medium text-gray-700 mb-2">Column</Label>
               <Select 
@@ -269,9 +299,8 @@ export function CardModal({
                 </SelectContent>
               </Select>
             </div>
-          )}
+          </div>
           
-          {/* Action Buttons */}
           <div className="flex justify-between pt-4">
             {isEditing && (
               <Button 

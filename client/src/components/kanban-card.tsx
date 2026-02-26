@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { Calendar, Edit3, User } from "lucide-react";
+import { Calendar, Edit3 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,20 +12,6 @@ interface KanbanCardProps {
   owners?: Owner[];
   projects?: Project[];
 }
-
-const projectColors: Record<string, string> = {
-  "Website Redesign": "bg-blue-100 text-blue-700",
-  "Mobile App": "bg-green-100 text-green-700",
-  "Marketing Campaign": "bg-purple-100 text-purple-700",
-  default: "bg-gray-100 text-gray-700",
-};
-
-const ownerColors: Record<string, string> = {
-  "John Smith": "bg-blue-500",
-  "Sarah Johnson": "bg-pink-500",
-  "Mike Chen": "bg-green-500",
-  default: "bg-gray-500",
-};
 
 function getInitials(name: string): string {
   return name
@@ -40,17 +26,17 @@ function getOwnerColor(owner: string, owners: Owner[] = []): string {
   return ownerData?.color || "#6B7280";
 }
 
-function getProjectColor(project: string, projects: Project[] = []): string {
-  const projectData = projects.find(p => p.name === project);
-  if (projectData?.color) {
-    return `text-white`;
-  }
-  return projectColors[project] || projectColors.default;
-}
+const priorityConfig: Record<string, { label: string; color: string; dot: string }> = {
+  low: { label: "Low", color: "bg-blue-50 text-blue-700 border-blue-200", dot: "bg-blue-500" },
+  medium: { label: "Med", color: "bg-yellow-50 text-yellow-700 border-yellow-200", dot: "bg-yellow-500" },
+  high: { label: "High", color: "bg-orange-50 text-orange-700 border-orange-200", dot: "bg-orange-500" },
+  urgent: { label: "Urgent", color: "bg-red-50 text-red-700 border-red-200", dot: "bg-red-500" },
+};
 
 export function KanbanCard({ card, onEdit, isDragging, owners = [], projects = [] }: KanbanCardProps) {
   const dueDate = card.dueDate ? new Date(card.dueDate) : null;
   const isOverdue = dueDate && dueDate < new Date();
+  const priority = priorityConfig[card.priority || "medium"];
   
   return (
     <Card 
@@ -76,8 +62,8 @@ export function KanbanCard({ card, onEdit, isDragging, owners = [], projects = [
         </Button>
       </div>
       
-      {card.project && (
-        <div className="mb-3">
+      <div className="flex items-center space-x-2 mb-3">
+        {card.project && (
           <Badge 
             variant="secondary" 
             className="text-xs"
@@ -88,8 +74,14 @@ export function KanbanCard({ card, onEdit, isDragging, owners = [], projects = [
           >
             {card.project}
           </Badge>
-        </div>
-      )}
+        )}
+        {priority && (
+          <Badge variant="outline" className={`text-xs border ${priority.color}`}>
+            <span className={`w-1.5 h-1.5 rounded-full ${priority.dot} mr-1`} />
+            {priority.label}
+          </Badge>
+        )}
+      </div>
       
       {card.description && (
         <p className="text-gray-600 text-xs mb-3 line-clamp-2">

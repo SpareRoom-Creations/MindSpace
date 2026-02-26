@@ -12,7 +12,8 @@ A comprehensive Kanban Board application with customizable columns, drag-and-dro
 - Kanban board with customizable columns (default: Ideas, In Progress, Done)
 - **Dual view mode**: Toggle between Board (Kanban) and Checklist views
 - Drag-and-drop card management
-- Cards with Title, Project, Description, Due Date, Owner fields
+- Cards with Title, Project, Description, Due Date, Owner, and Priority fields
+- Priority levels: Low, Medium, High, Urgent (color-coded)
 - Dynamic project/owner management with color customization
 - Filtering by column, project, owner, due date
 - Advanced analytics dashboard (Overview, Performance, Distribution, Trends)

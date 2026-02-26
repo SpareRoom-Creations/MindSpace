@@ -28,8 +28,9 @@ export const cards = pgTable("cards", {
   title: text("title").notNull(),
   description: text("description"),
   project: text("project"),
-  dueDate: text("due_date"), // Using text for date to simplify storage
+  dueDate: text("due_date"),
   owner: text("owner"),
+  priority: text("priority").default("medium"),
   columnId: integer("column_id").notNull(),
   position: integer("position").notNull(),
 });
