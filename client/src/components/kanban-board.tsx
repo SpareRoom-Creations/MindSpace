@@ -1,12 +1,13 @@
 import { useState, useMemo } from "react";
 import { DragDropContext, type DragResult } from "@/lib/dnd";
-import { Plus, Filter, LayoutGrid, Settings, Users, BarChart3 } from "lucide-react";
+import { Plus, Filter, LayoutGrid, Settings, Users, BarChart3, List, Columns } from "lucide-react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { KanbanColumn } from "./kanban-column";
+import { ChecklistView } from "./checklist-view";
 import { CardModal } from "./card-modal";
 import { FilterSidebar } from "./filter-sidebar";
 import { ProjectsManager } from "./projects-manager";
@@ -74,6 +75,7 @@ function filterCards(cards: Card[], filters: Filters): Card[] {
 }
 
 export function KanbanBoard() {
+  const [viewMode, setViewMode] = useState<"board" | "checklist">("board");
   const [showCardModal, setShowCardModal] = useState(false);
   const [showColumnModal, setShowColumnModal] = useState(false);
   const [showFilterSidebar, setShowFilterSidebar] = useState(false);
@@ -243,6 +245,27 @@ export function KanbanBoard() {
             </div>
             
             <div className="flex items-center space-x-4">
+              <div className="flex items-center bg-gray-100 rounded-lg p-0.5">
+                <Button
+                  variant={viewMode === "board" ? "default" : "ghost"}
+                  size="sm"
+                  onClick={() => setViewMode("board")}
+                  className="flex items-center space-x-1.5 h-8 px-3"
+                >
+                  <Columns className="h-4 w-4" />
+                  <span>Board</span>
+                </Button>
+                <Button
+                  variant={viewMode === "checklist" ? "default" : "ghost"}
+                  size="sm"
+                  onClick={() => setViewMode("checklist")}
+                  className="flex items-center space-x-1.5 h-8 px-3"
+                >
+                  <List className="h-4 w-4" />
+                  <span>Checklist</span>
+                </Button>
+              </div>
+
               <Link href="/analytics">
                 <Button
                   variant="outline"
@@ -290,44 +313,56 @@ export function KanbanBoard() {
       </header>
 
       {/* Main Content */}
-      <main className="h-[calc(100vh-4rem)] overflow-hidden px-4 sm:px-6 lg:px-8 py-6">
-        <DragDropContext onDragEnd={handleDragEnd}>
-          <div className="flex space-x-6 overflow-x-auto h-full pb-4 scroll-smooth kanban-scroll">
-            {columns.map((column) => {
-              const columnCards = cards
-                .filter(card => card.columnId === column.id)
-                .sort((a, b) => a.position - b.position);
+      {viewMode === "board" ? (
+        <main className="h-[calc(100vh-4rem)] overflow-hidden px-4 sm:px-6 lg:px-8 py-6">
+          <DragDropContext onDragEnd={handleDragEnd}>
+            <div className="flex space-x-6 overflow-x-auto h-full pb-4 scroll-smooth kanban-scroll">
+              {columns.map((column) => {
+                const columnCards = cards
+                  .filter(card => card.columnId === column.id)
+                  .sort((a, b) => a.position - b.position);
+                
+                return (
+                  <KanbanColumn
+                    key={column.id}
+                    column={column}
+                    cards={columnCards}
+                    onEditCard={handleEditCard}
+                    onAddCard={handleAddCard}
+                    onUpdateColumn={handleUpdateColumn}
+                    onDeleteColumn={handleDeleteColumn}
+                    canDelete={columns.length > 1}
+                    owners={owners}
+                    projects={projects}
+                  />
+                );
+              })}
               
-              return (
-                <KanbanColumn
-                  key={column.id}
-                  column={column}
-                  cards={columnCards}
-                  onEditCard={handleEditCard}
-                  onAddCard={handleAddCard}
-                  onUpdateColumn={handleUpdateColumn}
-                  onDeleteColumn={handleDeleteColumn}
-                  canDelete={columns.length > 1}
-                  owners={owners}
-                  projects={projects}
-                />
-              );
-            })}
-            
-            {/* Add Column Button */}
-            <div className="flex-shrink-0 w-80">
-              <Button
-                variant="outline"
-                className="w-full h-20 border-2 border-dashed border-gray-300 rounded-xl text-gray-500 hover:border-gray-400 hover:text-gray-600 hover:bg-gray-50 transition-all"
-                onClick={() => setShowColumnModal(true)}
-              >
-                <Plus className="h-5 w-5 mr-2" />
-                <span className="font-medium">Add Column</span>
-              </Button>
+              {/* Add Column Button */}
+              <div className="flex-shrink-0 w-80">
+                <Button
+                  variant="outline"
+                  className="w-full h-20 border-2 border-dashed border-gray-300 rounded-xl text-gray-500 hover:border-gray-400 hover:text-gray-600 hover:bg-gray-50 transition-all"
+                  onClick={() => setShowColumnModal(true)}
+                >
+                  <Plus className="h-5 w-5 mr-2" />
+                  <span className="font-medium">Add Column</span>
+                </Button>
+              </div>
             </div>
-          </div>
-        </DragDropContext>
-      </main>
+          </DragDropContext>
+        </main>
+      ) : (
+        <main className="h-[calc(100vh-4rem)] overflow-y-auto px-4 sm:px-6 lg:px-8 py-6">
+          <ChecklistView
+            columns={columns}
+            cards={cards}
+            owners={owners}
+            projects={projects}
+            onEditCard={handleEditCard}
+          />
+        </main>
+      )}
 
       {/* Card Modal */}
       <CardModal
