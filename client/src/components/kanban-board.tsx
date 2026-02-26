@@ -290,9 +290,9 @@ export function KanbanBoard() {
       </header>
 
       {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <main className="h-[calc(100vh-4rem)] overflow-hidden px-4 sm:px-6 lg:px-8 py-6">
         <DragDropContext onDragEnd={handleDragEnd}>
-          <div className="flex space-x-6 overflow-x-auto pb-4">
+          <div className="flex space-x-6 overflow-x-auto h-full pb-4 scroll-smooth kanban-scroll">
             {columns.map((column) => {
               const columnCards = cards
                 .filter(card => card.columnId === column.id)
