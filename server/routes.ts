@@ -153,6 +153,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Archive endpoints
+  app.get("/api/cards/archived", async (req, res) => {
+    try {
+      const archivedCards = await storage.getArchivedCards();
+      res.json(archivedCards);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch archived cards" });
+    }
+  });
+
+  app.post("/api/cards/:id/archive", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const card = await storage.archiveCard(id);
+      res.json(card);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to archive card" });
+    }
+  });
+
+  app.post("/api/cards/:id/unarchive", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const card = await storage.unarchiveCard(id);
+      res.json(card);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to unarchive card" });
+    }
+  });
+
   // Projects endpoints
   app.get("/api/projects", async (req, res) => {
     try {

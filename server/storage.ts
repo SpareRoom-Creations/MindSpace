@@ -19,36 +19,35 @@ import {
   type MoveCardRequest
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, max } from "drizzle-orm";
+import { eq, desc, max, isNull, isNotNull, and } from "drizzle-orm";
 
 export interface IStorage {
-  // Columns
   getColumns(): Promise<Column[]>;
   createColumn(column: InsertColumn): Promise<Column>;
   updateColumn(update: UpdateColumn): Promise<Column>;
   deleteColumn(id: number): Promise<void>;
   
-  // Cards
   getCards(): Promise<Card[]>;
+  getArchivedCards(): Promise<Card[]>;
   getCardsByColumn(columnId: number): Promise<Card[]>;
   createCard(card: InsertCard): Promise<Card>;
   updateCard(update: UpdateCard): Promise<Card>;
   deleteCard(id: number): Promise<void>;
   moveCard(request: MoveCardRequest): Promise<void>;
+  archiveCard(id: number): Promise<Card>;
+  unarchiveCard(id: number): Promise<Card>;
+  autoArchiveOldDoneCards(): Promise<number>;
 
-  // Projects
   getProjects(): Promise<Project[]>;
   createProject(project: InsertProject): Promise<Project>;
   updateProject(update: UpdateProject): Promise<Project>;
   deleteProject(id: number): Promise<void>;
 
-  // Owners
   getOwners(): Promise<Owner[]>;
   createOwner(owner: InsertOwner): Promise<Owner>;
   updateOwner(update: UpdateOwner): Promise<Owner>;
   deleteOwner(id: number): Promise<void>;
   
-  // Combined
   getKanbanData(): Promise<KanbanData>;
 }
 
@@ -80,7 +79,6 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteColumn(id: number): Promise<void> {
-    // Check if this column exists
     const columnToDelete = await db
       .select()
       .from(columns)
@@ -90,13 +88,11 @@ export class DatabaseStorage implements IStorage {
       throw new Error("Column not found");
     }
 
-    // Check total number of columns
     const allColumns = await db.select().from(columns);
     if (allColumns.length <= 1) {
       throw new Error("Cannot delete the last column");
     }
 
-    // Get the first available column (that's not the one being deleted)
     const targetColumn = await db
       .select()
       .from(columns)
@@ -106,7 +102,6 @@ export class DatabaseStorage implements IStorage {
     const availableColumn = targetColumn.find(col => col.id !== id);
     
     if (availableColumn) {
-      // Get max position in target column
       const maxPositionResult = await db
         .select({ maxPos: max(cards.position) })
         .from(cards)
@@ -114,7 +109,6 @@ export class DatabaseStorage implements IStorage {
 
       const maxPosition = maxPositionResult[0]?.maxPos ?? -1;
 
-      // Move all cards from deleted column to target column
       await db
         .update(cards)
         .set({ 
@@ -124,24 +118,26 @@ export class DatabaseStorage implements IStorage {
         .where(eq(cards.columnId, id));
     }
 
-    // Delete the column
     await db.delete(columns).where(eq(columns.id, id));
   }
 
   async getCards(): Promise<Card[]> {
-    return await db.select().from(cards);
+    return await db.select().from(cards).where(isNull(cards.archivedAt));
+  }
+
+  async getArchivedCards(): Promise<Card[]> {
+    return await db.select().from(cards).where(isNotNull(cards.archivedAt));
   }
 
   async getCardsByColumn(columnId: number): Promise<Card[]> {
     return await db
       .select()
       .from(cards)
-      .where(eq(cards.columnId, columnId))
+      .where(and(eq(cards.columnId, columnId), isNull(cards.archivedAt)))
       .orderBy(cards.position);
   }
 
   async createCard(insertCard: InsertCard): Promise<Card> {
-    // Get max position in the target column
     const maxPositionResult = await db
       .select({ maxPos: max(cards.position) })
       .from(cards)
@@ -175,7 +171,6 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteCard(id: number): Promise<void> {
-    // Get the card to find its column
     const cardToDelete = await db
       .select()
       .from(cards)
@@ -187,17 +182,14 @@ export class DatabaseStorage implements IStorage {
 
     const card = cardToDelete[0];
 
-    // Delete the card
     await db.delete(cards).where(eq(cards.id, id));
 
-    // Reorder remaining cards in the same column
     const remainingCards = await db
       .select()
       .from(cards)
       .where(eq(cards.columnId, card.columnId))
       .orderBy(cards.position);
 
-    // Update positions
     for (let i = 0; i < remainingCards.length; i++) {
       await db
         .update(cards)
@@ -207,7 +199,6 @@ export class DatabaseStorage implements IStorage {
   }
 
   async moveCard(request: MoveCardRequest): Promise<void> {
-    // Get the card being moved
     const cardToMove = await db
       .select()
       .from(cards)
@@ -220,7 +211,6 @@ export class DatabaseStorage implements IStorage {
     const card = cardToMove[0];
     const oldColumnId = card.columnId;
 
-    // Update the card's column and position
     await db
       .update(cards)
       .set({
@@ -229,7 +219,6 @@ export class DatabaseStorage implements IStorage {
       })
       .where(eq(cards.id, request.cardId));
 
-    // If moving between different columns, reorder the old column
     if (oldColumnId !== request.targetColumnId) {
       const oldColumnCards = await db
         .select()
@@ -245,24 +234,91 @@ export class DatabaseStorage implements IStorage {
       }
     }
 
-    // Reorder cards in the target column
     const targetColumnCards = await db
       .select()
       .from(cards)
       .where(eq(cards.columnId, request.targetColumnId))
       .orderBy(cards.position);
 
-    // Remove the moved card from the list and insert it at the target position
     const filteredCards = targetColumnCards.filter(c => c.id !== request.cardId);
     filteredCards.splice(request.targetPosition, 0, card);
 
-    // Update all positions in the target column
     for (let i = 0; i < filteredCards.length; i++) {
       await db
         .update(cards)
         .set({ position: i })
         .where(eq(cards.id, filteredCards[i].id));
     }
+  }
+
+  async archiveCard(id: number): Promise<Card> {
+    const [card] = await db
+      .update(cards)
+      .set({ archivedAt: new Date().toISOString() })
+      .where(eq(cards.id, id))
+      .returning();
+    
+    if (!card) {
+      throw new Error("Card not found");
+    }
+    return card;
+  }
+
+  async unarchiveCard(id: number): Promise<Card> {
+    const allColumns = await this.getColumns();
+    const firstColumn = allColumns[0];
+    
+    const maxPositionResult = await db
+      .select({ maxPos: max(cards.position) })
+      .from(cards)
+      .where(and(eq(cards.columnId, firstColumn.id), isNull(cards.archivedAt)));
+    const maxPosition = maxPositionResult[0]?.maxPos ?? -1;
+
+    const [card] = await db
+      .update(cards)
+      .set({ 
+        archivedAt: null, 
+        columnId: firstColumn.id,
+        position: maxPosition + 1
+      })
+      .where(eq(cards.id, id))
+      .returning();
+    
+    if (!card) {
+      throw new Error("Card not found");
+    }
+    return card;
+  }
+
+  async autoArchiveOldDoneCards(): Promise<number> {
+    const allColumns = await this.getColumns();
+    if (allColumns.length === 0) return 0;
+    
+    const lastColumn = allColumns[allColumns.length - 1];
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    
+    const doneCards = await db
+      .select()
+      .from(cards)
+      .where(and(
+        eq(cards.columnId, lastColumn.id),
+        isNull(cards.archivedAt)
+      ));
+    
+    let archivedCount = 0;
+    for (const card of doneCards) {
+      const dueDate = card.dueDate ? new Date(card.dueDate) : null;
+      if (dueDate && dueDate < thirtyDaysAgo) {
+        await db
+          .update(cards)
+          .set({ archivedAt: new Date().toISOString() })
+          .where(eq(cards.id, card.id));
+        archivedCount++;
+      }
+    }
+    
+    return archivedCount;
   }
 
   async getProjects(): Promise<Project[]> {
@@ -292,14 +348,12 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteProject(id: number): Promise<void> {
-    // First check if any cards are using this project
     const cardsUsingProject = await db
       .select()
       .from(cards)
       .where(eq(cards.project, id.toString()));
 
     if (cardsUsingProject.length > 0) {
-      // Update cards to remove the project reference
       await db
         .update(cards)
         .set({ project: null })
@@ -336,14 +390,12 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteOwner(id: number): Promise<void> {
-    // First check if any cards are using this owner
     const cardsUsingOwner = await db
       .select()
       .from(cards)
       .where(eq(cards.owner, id.toString()));
 
     if (cardsUsingOwner.length > 0) {
-      // Update cards to remove the owner reference
       await db
         .update(cards)
         .set({ owner: null })
@@ -354,6 +406,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getKanbanData(): Promise<KanbanData> {
+    await this.autoArchiveOldDoneCards();
+
     const [columnsData, cardsData, projectsData, ownersData] = await Promise.all([
       this.getColumns(),
       this.getCards(),
@@ -370,13 +424,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   async initializeDefaultData(): Promise<void> {
-    // Check if data already exists
     const existingColumns = await this.getColumns();
     if (existingColumns.length > 0) {
-      return; // Data already exists
+      return;
     }
 
-    // Create default projects
     const defaultProjects = [
       { name: "Website Redesign", color: "#3B82F6" },
       { name: "Mobile App", color: "#10B981" },
@@ -389,7 +441,6 @@ export class DatabaseStorage implements IStorage {
       createdProjects.push(project);
     }
 
-    // Create default owners
     const defaultOwners = [
       { name: "John Smith", email: "john@example.com" },
       { name: "Sarah Johnson", email: "sarah@example.com" },
@@ -402,7 +453,6 @@ export class DatabaseStorage implements IStorage {
       createdOwners.push(createdOwner);
     }
 
-    // Create default columns
     const defaultColumns = [
       { title: "To Do", position: 0 },
       { title: "Doing", position: 1 },
@@ -415,7 +465,6 @@ export class DatabaseStorage implements IStorage {
       createdColumns.push(column);
     }
 
-    // Create sample cards
     const sampleCards = [
       {
         title: "Design new homepage layout",

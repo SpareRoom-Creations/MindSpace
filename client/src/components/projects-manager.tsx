@@ -17,12 +17,20 @@ import {
   useDeleteProject 
 } from "@/hooks/use-kanban";
 import { useToast } from "@/hooks/use-toast";
-import type { Project, InsertProject, UpdateProject } from "@shared/schema";
+import { 
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import type { Project, Owner, InsertProject, UpdateProject } from "@shared/schema";
 
 interface ProjectsManagerProps {
   isOpen: boolean;
   onClose: () => void;
   projects: Project[];
+  owners: Owner[];
 }
 
 const colorOptions = [
@@ -38,12 +46,13 @@ const colorOptions = [
   "#6B7280", // Gray
 ];
 
-export function ProjectsManager({ isOpen, onClose, projects }: ProjectsManagerProps) {
+export function ProjectsManager({ isOpen, onClose, projects, owners }: ProjectsManagerProps) {
   const [isCreating, setIsCreating] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [formData, setFormData] = useState({
     name: "",
-    color: "#3B82F6"
+    color: "#3B82F6",
+    defaultOwner: ""
   });
 
   const { toast } = useToast();
@@ -52,7 +61,7 @@ export function ProjectsManager({ isOpen, onClose, projects }: ProjectsManagerPr
   const deleteProject = useDeleteProject();
 
   const resetForm = () => {
-    setFormData({ name: "", color: "#3B82F6" });
+    setFormData({ name: "", color: "#3B82F6", defaultOwner: "" });
     setIsCreating(false);
     setEditingProject(null);
   };
@@ -72,7 +81,8 @@ export function ProjectsManager({ isOpen, onClose, projects }: ProjectsManagerPr
     try {
       const projectData: InsertProject = {
         name: formData.name.trim(),
-        color: formData.color
+        color: formData.color,
+        defaultOwner: formData.defaultOwner === "none" ? null : formData.defaultOwner || null
       };
       
       await createProject.mutateAsync(projectData);
@@ -94,7 +104,8 @@ export function ProjectsManager({ isOpen, onClose, projects }: ProjectsManagerPr
     setEditingProject(project);
     setFormData({
       name: project.name,
-      color: project.color || "#3B82F6"
+      color: project.color || "#3B82F6",
+      defaultOwner: project.defaultOwner || "none"
     });
     setIsCreating(true);
   };
@@ -115,7 +126,8 @@ export function ProjectsManager({ isOpen, onClose, projects }: ProjectsManagerPr
       const updateData: UpdateProject = {
         id: editingProject.id,
         name: formData.name.trim(),
-        color: formData.color
+        color: formData.color,
+        defaultOwner: formData.defaultOwner === "none" ? null : formData.defaultOwner || null
       };
       
       await updateProject.mutateAsync(updateData);
@@ -215,6 +227,29 @@ export function ProjectsManager({ isOpen, onClose, projects }: ProjectsManagerPr
                   </div>
                 </div>
 
+                <div>
+                  <Label>Default Owner</Label>
+                  <Select
+                    value={formData.defaultOwner || "none"}
+                    onValueChange={(value) => setFormData(prev => ({ ...prev, defaultOwner: value }))}
+                  >
+                    <SelectTrigger className="mt-1">
+                      <SelectValue placeholder="No default owner" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">No default owner</SelectItem>
+                      {owners.map(owner => (
+                        <SelectItem key={owner.id} value={owner.name}>
+                          {owner.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-gray-500 mt-1">
+                    Auto-fills the Owner field when this project is selected on a new card
+                  </p>
+                </div>
+
                 <div className="flex space-x-2">
                   <Button 
                     type="submit" 
@@ -251,7 +286,14 @@ export function ProjectsManager({ isOpen, onClose, projects }: ProjectsManagerPr
                         className="w-4 h-4 rounded-full"
                         style={{ backgroundColor: project.color || "#3B82F6" }}
                       />
-                      <span className="font-medium">{project.name}</span>
+                      <div>
+                        <span className="font-medium">{project.name}</span>
+                        {project.defaultOwner && (
+                          <span className="text-xs text-gray-500 ml-2">
+                            → {project.defaultOwner}
+                          </span>
+                        )}
+                      </div>
                     </div>
                     
                     <div className="flex items-center space-x-2">

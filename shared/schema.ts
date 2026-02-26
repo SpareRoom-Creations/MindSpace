@@ -12,6 +12,7 @@ export const projects = pgTable("projects", {
   id: serial("id").primaryKey(),
   name: text("name").notNull().unique(),
   color: text("color").default("#3B82F6"),
+  defaultOwner: text("default_owner"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -33,6 +34,7 @@ export const cards = pgTable("cards", {
   priority: text("priority").default("medium"),
   columnId: integer("column_id").notNull(),
   position: integer("position").notNull(),
+  archivedAt: text("archived_at"),
 });
 
 export const insertColumnSchema = createInsertSchema(columns).omit({

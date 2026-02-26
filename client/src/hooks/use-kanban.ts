@@ -204,3 +204,39 @@ export function useDeleteOwner() {
     },
   });
 }
+
+export function useArchivedCards() {
+  return useQuery<Card[]>({
+    queryKey: ["/api/cards/archived"],
+  });
+}
+
+export function useArchiveCard() {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: async (id: number): Promise<Card> => {
+      const res = await apiRequest("POST", `/api/cards/${id}/archive`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/kanban"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/cards/archived"] });
+    },
+  });
+}
+
+export function useUnarchiveCard() {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: async (id: number): Promise<Card> => {
+      const res = await apiRequest("POST", `/api/cards/${id}/unarchive`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/kanban"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/cards/archived"] });
+    },
+  });
+}

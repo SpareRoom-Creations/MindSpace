@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { DragDropContext, type DragResult } from "@/lib/dnd";
-import { Plus, Filter, LayoutGrid, Settings, Users, BarChart3, List, Columns } from "lucide-react";
+import { Plus, Filter, LayoutGrid, Settings, Users, BarChart3, List, Columns, Archive } from "lucide-react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -276,6 +276,16 @@ export function KanbanBoard() {
                 </Button>
               </Link>
               
+              <Link href="/archive">
+                <Button
+                  variant="outline"
+                  className="flex items-center space-x-2"
+                >
+                  <Archive className="h-4 w-4" />
+                  <span>Archive</span>
+                </Button>
+              </Link>
+              
               <Button
                 variant="outline"
                 onClick={() => setShowFilterSidebar(true)}
@@ -424,6 +434,7 @@ export function KanbanBoard() {
         isOpen={showProjectsManager}
         onClose={() => setShowProjectsManager(false)}
         projects={projects}
+        owners={owners}
       />
 
       {/* Owners Manager */}

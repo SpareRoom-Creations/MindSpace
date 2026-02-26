@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { X, Trash2 } from "lucide-react";
+import { X, Trash2, Archive } from "lucide-react";
 import { 
   Dialog,
   DialogContent,
@@ -18,7 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useCreateCard, useUpdateCard, useDeleteCard } from "@/hooks/use-kanban";
+import { useCreateCard, useUpdateCard, useDeleteCard, useArchiveCard } from "@/hooks/use-kanban";
 import { useToast } from "@/hooks/use-toast";
 import type { Card, Column, Project, Owner, InsertCard, UpdateCard } from "@shared/schema";
 
@@ -62,6 +62,7 @@ export function CardModal({
   const createCard = useCreateCard();
   const updateCard = useUpdateCard();
   const deleteCard = useDeleteCard();
+  const archiveCard = useArchiveCard();
 
   const isEditing = !!card;
 
@@ -166,6 +167,38 @@ export function CardModal({
     }
   };
 
+  const handleArchive = async () => {
+    if (!card) return;
+    
+    try {
+      await archiveCard.mutateAsync(card.id);
+      toast({
+        title: "Archived",
+        description: "Card moved to archive"
+      });
+      onClose();
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to archive card",
+        variant: "destructive"
+      });
+    }
+  };
+
+  const handleProjectChange = (value: string) => {
+    const updates: Record<string, string | number> = { project: value };
+    
+    if (value !== "none") {
+      const selectedProject = projects.find(p => p.name === value);
+      if (selectedProject?.defaultOwner && (formData.owner === "unassigned" || !formData.owner)) {
+        updates.owner = selectedProject.defaultOwner;
+      }
+    }
+    
+    setFormData(prev => ({ ...prev, ...updates }));
+  };
+
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
@@ -191,7 +224,7 @@ export function CardModal({
             <Label className="text-sm font-medium text-gray-700 mb-2">Project</Label>
             <Select 
               value={formData.project} 
-              onValueChange={(value) => setFormData(prev => ({ ...prev, project: value }))}
+              onValueChange={handleProjectChange}
             >
               <SelectTrigger>
                 <SelectValue placeholder="Select project..." />
@@ -303,15 +336,26 @@ export function CardModal({
           
           <div className="flex justify-between pt-4">
             {isEditing && (
-              <Button 
-                type="button" 
-                variant="destructive"
-                onClick={handleDelete}
-                disabled={deleteCard.isPending}
-              >
-                <Trash2 className="h-4 w-4 mr-2" />
-                Delete Card
-              </Button>
+              <div className="flex space-x-2">
+                <Button 
+                  type="button" 
+                  variant="destructive"
+                  onClick={handleDelete}
+                  disabled={deleteCard.isPending}
+                >
+                  <Trash2 className="h-4 w-4 mr-2" />
+                  Delete
+                </Button>
+                <Button 
+                  type="button" 
+                  variant="outline"
+                  onClick={handleArchive}
+                  disabled={archiveCard.isPending}
+                >
+                  <Archive className="h-4 w-4 mr-2" />
+                  Archive
+                </Button>
+              </div>
             )}
             
             <div className="flex space-x-3 ml-auto">
