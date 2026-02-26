@@ -78,17 +78,19 @@ export function CardModal({
         columnId: card.columnId
       });
     } else {
+      const savedDefaultOwner = localStorage.getItem("defaultOwner");
+      const validDefault = savedDefaultOwner && owners.some(o => o.name === savedDefaultOwner);
       setFormData({
         title: "",
         project: "none",
         description: "",
         dueDate: "",
-        owner: "unassigned",
+        owner: validDefault ? savedDefaultOwner : "unassigned",
         priority: "medium",
         columnId: defaultColumnId || (columns[0]?.id ?? 1)
       });
     }
-  }, [card, defaultColumnId, columns]);
+  }, [card, defaultColumnId, columns, owners]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

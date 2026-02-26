@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { X, Plus, Edit, Trash2, User } from "lucide-react";
+import { useState, useEffect } from "react";
+import { X, Plus, Edit, Trash2, User, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,6 +19,21 @@ export function OwnersManager({ isOpen, onClose, owners }: OwnersManagerProps) {
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [editingOwner, setEditingOwner] = useState<Owner | null>(null);
   const [formData, setFormData] = useState({ name: "", email: "", color: "#6B7280" });
+  const [defaultOwnerName, setDefaultOwnerName] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDefaultOwnerName(localStorage.getItem("defaultOwner"));
+  }, [isOpen]);
+
+  const toggleDefaultOwner = (ownerName: string) => {
+    if (defaultOwnerName === ownerName) {
+      localStorage.removeItem("defaultOwner");
+      setDefaultOwnerName(null);
+    } else {
+      localStorage.setItem("defaultOwner", ownerName);
+      setDefaultOwnerName(ownerName);
+    }
+  };
 
   const colorOptions = [
     "#6B7280", // Gray
@@ -254,14 +269,27 @@ export function OwnersManager({ isOpen, onClose, owners }: OwnersManagerProps) {
                         </span>
                       </div>
                       <div>
-                        <span className="font-medium">{owner.name}</span>
+                        <div className="flex items-center space-x-2">
+                          <span className="font-medium">{owner.name}</span>
+                          {defaultOwnerName === owner.name && (
+                            <span className="text-xs bg-yellow-100 text-yellow-700 px-1.5 py-0.5 rounded font-medium">Default</span>
+                          )}
+                        </div>
                         {owner.email && (
                           <p className="text-sm text-gray-500">{owner.email}</p>
                         )}
                       </div>
                     </div>
                     
-                    <div className="flex items-center space-x-2">
+                    <div className="flex items-center space-x-1">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => toggleDefaultOwner(owner.name)}
+                        title={defaultOwnerName === owner.name ? "Remove as default" : "Set as default owner for new cards"}
+                      >
+                        <Star className={`h-4 w-4 ${defaultOwnerName === owner.name ? "fill-yellow-400 text-yellow-400" : "text-gray-400"}`} />
+                      </Button>
                       <Button
                         variant="ghost"
                         size="sm"
