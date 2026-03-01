@@ -104,3 +104,5 @@ export interface MoveCardRequest {
   targetColumnId: number;
   targetPosition: number;
 }
+
+export * from "./models/chat";

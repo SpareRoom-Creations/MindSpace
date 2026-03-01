@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { executeAICommand } from "./ai-commands";
 import { 
   insertColumnSchema, 
   insertCardSchema, 
@@ -283,6 +284,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ message: "Failed to delete owner" });
+    }
+  });
+
+  // AI Command endpoint
+  app.post("/api/ai-command", async (req, res) => {
+    try {
+      const { command } = req.body;
+      if (!command || typeof command !== "string") {
+        res.status(400).json({ message: "Command is required" });
+        return;
+      }
+      const result = await executeAICommand(command);
+      res.json(result);
+    } catch (error: any) {
+      console.error("AI command error:", error);
+      res.status(500).json({ message: error.message || "Failed to execute AI command" });
     }
   });
 
