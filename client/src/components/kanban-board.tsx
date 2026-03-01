@@ -233,89 +233,92 @@ export function KanbanBoard() {
     <>
       {/* Header */}
       <header className="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <div className="flex items-center space-x-4">
-              <div className="flex items-center space-x-2">
-                <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
-                  <LayoutGrid className="text-white h-4 w-4" />
-                </div>
-                <h1 className="text-xl font-semibold text-gray-900">ProjectFlow</h1>
+        <div className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-14 sm:h-16 min-w-0">
+            <div className="flex items-center space-x-2 flex-shrink-0">
+              <div className="w-7 h-7 sm:w-8 sm:h-8 bg-primary rounded-lg flex items-center justify-center">
+                <LayoutGrid className="text-white h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </div>
+              <h1 className="text-base sm:text-xl font-semibold text-gray-900 hidden sm:block">ProjectFlow</h1>
             </div>
             
-            <div className="flex items-center space-x-4">
-              <div className="flex items-center bg-gray-100 rounded-lg p-0.5">
+            <div className="flex items-center space-x-1.5 sm:space-x-3 overflow-x-auto ml-2 scrollbar-hide">
+              <div className="flex items-center bg-gray-100 rounded-lg p-0.5 flex-shrink-0">
                 <Button
                   variant={viewMode === "board" ? "default" : "ghost"}
                   size="sm"
                   onClick={() => setViewMode("board")}
-                  className="flex items-center space-x-1.5 h-8 px-3"
+                  className="flex items-center space-x-1 h-7 sm:h-8 px-2 sm:px-3"
                 >
                   <Columns className="h-4 w-4" />
-                  <span>Board</span>
+                  <span className="hidden sm:inline">Board</span>
                 </Button>
                 <Button
                   variant={viewMode === "checklist" ? "default" : "ghost"}
                   size="sm"
                   onClick={() => setViewMode("checklist")}
-                  className="flex items-center space-x-1.5 h-8 px-3"
+                  className="flex items-center space-x-1 h-7 sm:h-8 px-2 sm:px-3"
                 >
                   <List className="h-4 w-4" />
-                  <span>Checklist</span>
+                  <span className="hidden sm:inline">Checklist</span>
                 </Button>
               </div>
 
               <Link href="/analytics">
                 <Button
                   variant="outline"
-                  className="flex items-center space-x-2"
+                  size="sm"
+                  className="flex items-center space-x-1.5 flex-shrink-0 h-8"
                 >
                   <BarChart3 className="h-4 w-4" />
-                  <span>Analytics</span>
+                  <span className="hidden md:inline">Analytics</span>
                 </Button>
               </Link>
               
               <Link href="/archive">
                 <Button
                   variant="outline"
-                  className="flex items-center space-x-2"
+                  size="sm"
+                  className="flex items-center space-x-1.5 flex-shrink-0 h-8"
                 >
                   <Archive className="h-4 w-4" />
-                  <span>Archive</span>
+                  <span className="hidden md:inline">Archive</span>
                 </Button>
               </Link>
               
               <Button
                 variant="outline"
+                size="sm"
                 onClick={() => setShowFilterSidebar(true)}
-                className="flex items-center space-x-2"
+                className="flex items-center space-x-1.5 flex-shrink-0 h-8"
               >
                 <Filter className="h-4 w-4" />
-                <span>Filters</span>
+                <span className="hidden md:inline">Filters</span>
               </Button>
               
               <Button
                 variant="outline"
+                size="sm"
                 onClick={() => setShowProjectsManager(true)}
-                className="flex items-center space-x-2"
+                className="flex items-center space-x-1.5 flex-shrink-0 h-8"
               >
                 <Settings className="h-4 w-4" />
-                <span>Projects</span>
+                <span className="hidden md:inline">Projects</span>
               </Button>
               
               <Button
                 variant="outline"
+                size="sm"
                 onClick={() => setShowOwnersManager(true)}
-                className="flex items-center space-x-2"
+                className="flex items-center space-x-1.5 flex-shrink-0 h-8"
               >
                 <Users className="h-4 w-4" />
-                <span>Owners</span>
+                <span className="hidden md:inline">Owners</span>
               </Button>
               
-              <Button onClick={() => handleAddCard(columns[0]?.id || 1)}>
-                <Plus className="h-4 w-4 mr-2" />
-                Add Card
+              <Button size="sm" className="flex-shrink-0 h-8" onClick={() => handleAddCard(columns[0]?.id || 1)}>
+                <Plus className="h-4 w-4 sm:mr-1.5" />
+                <span className="hidden sm:inline">Add Card</span>
               </Button>
             </div>
           </div>
