@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import { DragDropContext, type DragResult } from "@/lib/dnd";
-import { Plus, Filter, LayoutGrid, Settings, Users, BarChart3, List, Columns, Archive } from "lucide-react";
+import { Plus, Filter, Settings, Users, BarChart3, List, Columns, Archive } from "lucide-react";
+import mindspaceLogo from "@assets/4_1780269724494.png";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -237,10 +238,8 @@ export function KanbanBoard() {
         <div className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-14 sm:h-16 min-w-0">
             <div className="flex items-center space-x-2 flex-shrink-0">
-              <div className="w-7 h-7 sm:w-8 sm:h-8 bg-primary rounded-lg flex items-center justify-center">
-                <LayoutGrid className="text-white h-3.5 w-3.5 sm:h-4 sm:w-4" />
-              </div>
-              <h1 className="text-base sm:text-xl font-semibold text-gray-900 hidden sm:block">ProjectFlow</h1>
+              <img src={mindspaceLogo} alt="MindSpace" className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg object-cover" />
+              <h1 className="text-base sm:text-xl font-semibold text-gray-900 hidden sm:block">MindSpace</h1>
             </div>
             
             <div className="flex items-center space-x-1.5 sm:space-x-3 overflow-x-auto ml-2 scrollbar-hide">
