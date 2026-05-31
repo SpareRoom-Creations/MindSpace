@@ -1,8 +1,9 @@
 import { format } from "date-fns";
-import { Calendar, Edit3, Link, ShoppingBag, Lightbulb, ClipboardList, CheckSquare, Package, Truck, MapPin, Home, Bookmark, Play, Clock, Quote } from "lucide-react";
+import { Calendar, Edit3, Link, ShoppingBag, Lightbulb, ClipboardList, CheckSquare, Package, Truck, MapPin, Home, Bookmark, Play, Clock, Quote, Gift, Pin, StickyNote, Repeat, Flame, Check } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useUpdateCard } from "@/hooks/use-kanban";
 import type { Card as CardType, Owner, Project, ChecklistItem, LinkPreview, ShippingStage } from "@shared/schema";
 
 interface KanbanCardProps {
@@ -18,8 +19,7 @@ function getInitials(name: string): string {
 }
 
 function getOwnerColor(owner: string, owners: Owner[] = []): string {
-  const ownerData = owners.find(o => o.name === owner);
-  return ownerData?.color || "#6B7280";
+  return owners.find(o => o.name === owner)?.color || "#6B7280";
 }
 
 const priorityConfig: Record<string, { label: string; color: string; dot: string }> = {
@@ -36,11 +36,20 @@ const SHIPPING_STAGES: { value: ShippingStage; label: string; icon: typeof Packa
   { value: "arrived",          label: "Arrived",          icon: Home },
 ];
 
+const GIFT_STATUS_CONFIG: Record<string, { label: string; color: string }> = {
+  idea:        { label: "💡 Idea",            color: "bg-yellow-50 text-yellow-700 border-yellow-200" },
+  in_progress: { label: "🛠 In Progress",     color: "bg-blue-50 text-blue-700 border-blue-200" },
+  wrapped:     { label: "🎁 Wrapped & Ready", color: "bg-green-50 text-green-700 border-green-200" },
+};
+
 const typeIconMap: Record<string, { icon: typeof ClipboardList; color: string }> = {
   task:     { icon: ClipboardList, color: "text-blue-400" },
   idea:     { icon: Lightbulb,     color: "text-amber-400" },
   purchase: { icon: ShoppingBag,   color: "text-emerald-500" },
   bookmark: { icon: Bookmark,      color: "text-purple-500" },
+  note:     { icon: StickyNote,    color: "text-orange-400" },
+  gift:     { icon: Gift,          color: "text-pink-500" },
+  habit:    { icon: Repeat,        color: "text-teal-500" },
 };
 
 function isVisualUrl(url: string): boolean {
@@ -51,6 +60,30 @@ function isVisualUrl(url: string): boolean {
 function isPlayableUrl(url: string): boolean {
   const l = url.toLowerCase();
   return l.includes("youtube.com") || l.includes("youtu.be") || l.includes("vimeo.com") || l.includes("spotify.com/episode") || l.includes("podcasts.apple.com") || l.includes("overcast.fm") || l.includes("pocketcasts.com") || l.includes("anchor.fm");
+}
+
+function todayStr() { return new Date().toISOString().split("T")[0]; }
+
+// Simple inline markdown renderer for note cards
+function renderMarkdown(text: string) {
+  const lines = text.split("\n");
+  return lines.map((line, i) => {
+    if (line.startsWith("# ")) return <div key={i} className="font-bold text-gray-800">{line.slice(2)}</div>;
+    if (line.startsWith("## ")) return <div key={i} className="font-semibold text-gray-700">{line.slice(3)}</div>;
+    if (line.match(/^[-*•] /)) return <div key={i} className="flex gap-1.5"><span className="text-gray-400 mt-0.5">•</span><span>{renderInline(line.replace(/^[-*•] /, ""))}</span></div>;
+    if (line.match(/^\d+\. /)) return <div key={i} className="flex gap-1.5"><span className="text-gray-400">{line.match(/^\d+/)![0]}.</span><span>{renderInline(line.replace(/^\d+\. /, ""))}</span></div>;
+    if (line.trim() === "") return <div key={i} className="h-1" />;
+    return <div key={i}>{renderInline(line)}</div>;
+  });
+}
+
+function renderInline(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith("**") && part.endsWith("**")) return <strong key={i}>{part.slice(2, -2)}</strong>;
+    if (part.startsWith("*") && part.endsWith("*")) return <em key={i}>{part.slice(1, -1)}</em>;
+    return part;
+  });
 }
 
 export function KanbanCard({ card, onEdit, isDragging, owners = [], projects = [] }: KanbanCardProps) {
@@ -68,23 +101,39 @@ export function KanbanCard({ card, onEdit, isDragging, owners = [], projects = [
   const shippingStage = card.shippingStage as ShippingStage | null;
   const stageIndex = shippingStage ? SHIPPING_STAGES.findIndex(s => s.value === shippingStage) : -1;
   const StageIcon = stageIndex >= 0 ? SHIPPING_STAGES[stageIndex].icon : null;
+  const giftStatusCfg = card.giftStatus ? GIFT_STATUS_CONFIG[card.giftStatus] : null;
 
   const linkUrl = card.linkUrl || "";
   const isVisual = linkUrl ? isVisualUrl(linkUrl) : false;
   const isPlayable = linkUrl ? isPlayableUrl(linkUrl) : false;
-
-  // Determine cover image
   const coverImage = card.imageUrl || linkPreview?.image;
   const showWideCover = isVisual && coverImage;
 
+  const isPinned = card.isPinned === "true";
+  const today = todayStr();
+  const isCheckedToday = card.habitLastChecked === today;
+
+  const updateCard = useUpdateCard();
+
+  const handleHabitCheckIn = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (isCheckedToday) return;
+    const newStreak = (card.habitStreak || 0) + 1;
+    const log = ((card.habitLog as string[] | null) || []);
+    await updateCard.mutateAsync({
+      id: card.id,
+      habitStreak: newStreak,
+      habitLastChecked: today,
+      habitLog: [...log, today],
+    } as any);
+  };
+
   return (
     <Card
-      className={`overflow-hidden hover:shadow-md transition-shadow cursor-move group ${
-        isDragging ? "opacity-50 rotate-2 scale-105 shadow-xl" : ""
-      }`}
+      className={`overflow-hidden hover:shadow-md transition-shadow cursor-move group ${isDragging ? "opacity-50 rotate-2 scale-105 shadow-xl" : ""} ${isPinned ? "ring-2 ring-orange-300 ring-offset-1" : ""}`}
       onDoubleClick={() => onEdit(card)}
     >
-      {/* Visual/mood-board: full-width cover with no padding overlay */}
+      {/* Visual/mood-board: full-width cover */}
       {showWideCover ? (
         <div className="relative">
           <div className="h-40 overflow-hidden bg-gray-100">
@@ -94,30 +143,20 @@ export function KanbanCard({ card, onEdit, isDragging, owners = [], projects = [
           <div className="absolute bottom-0 left-0 right-0 p-3">
             <h3 className="font-semibold text-white text-sm line-clamp-2">{card.title}</h3>
           </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="absolute top-2 right-2 p-1 opacity-0 group-hover:opacity-100 bg-black/30 hover:bg-black/50 rounded-md"
-            onClick={e => { e.stopPropagation(); onEdit(card); }}
-          >
+          <Button variant="ghost" size="sm" className="absolute top-2 right-2 p-1 opacity-0 group-hover:opacity-100 bg-black/30 hover:bg-black/50 rounded-md"
+            onClick={e => { e.stopPropagation(); onEdit(card); }}>
             <Edit3 className="h-3 w-3 text-white" />
           </Button>
         </div>
       ) : (
         <>
-          {/* Standard cover image (purchase or idea non-visual) */}
+          {/* Standard cover with optional play button */}
           {coverImage && (
-            <div className={`relative overflow-hidden bg-gray-100 ${isPlayable ? "h-28" : "h-28"}`}>
+            <div className="relative h-28 overflow-hidden bg-gray-100">
               <img src={coverImage} alt="" className="w-full h-full object-cover" onError={e => (e.currentTarget.parentElement!.style.display = "none")} />
-              {/* Play button overlay for video/podcast */}
               {isPlayable && (
-                <a
-                  href={linkUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={e => e.stopPropagation()}
-                  className="absolute inset-0 flex items-center justify-center bg-black/30 hover:bg-black/40 transition-colors"
-                >
+                <a href={linkUrl} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}
+                  className="absolute inset-0 flex items-center justify-center bg-black/30 hover:bg-black/40 transition-colors">
                   <div className="w-10 h-10 rounded-full bg-white/90 flex items-center justify-center shadow-lg">
                     <Play className="h-4 w-4 text-gray-800 ml-0.5" fill="currentColor" />
                   </div>
@@ -125,16 +164,10 @@ export function KanbanCard({ card, onEdit, isDragging, owners = [], projects = [
               )}
             </div>
           )}
-
-          {/* Play button when no image but playable link */}
+          {/* Play bar when no image but playable */}
           {isPlayable && !coverImage && (
-            <a
-              href={linkUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={e => e.stopPropagation()}
-              className="flex items-center gap-2 px-3 py-2 bg-gray-50 border-b hover:bg-gray-100 transition-colors"
-            >
+            <a href={linkUrl} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}
+              className="flex items-center gap-2 px-3 py-2 bg-gray-50 border-b hover:bg-gray-100 transition-colors">
               <div className="w-6 h-6 rounded-full bg-gray-700 flex items-center justify-center flex-shrink-0">
                 <Play className="h-3 w-3 text-white ml-0.5" fill="currentColor" />
               </div>
@@ -144,35 +177,27 @@ export function KanbanCard({ card, onEdit, isDragging, owners = [], projects = [
         </>
       )}
 
-      <div className={`p-3 ${showWideCover ? "" : ""}`}>
-        {/* Header row — skip if already shown in visual cover */}
+      <div className="p-3">
+        {/* Header */}
         {!showWideCover && (
           <div className="flex items-start justify-between mb-2 gap-1">
             <div className="flex items-start gap-1.5 min-w-0">
+              {isPinned && <Pin className="h-3 w-3 mt-0.5 flex-shrink-0 text-orange-400 fill-orange-400" />}
               <TypeIcon className={`h-3.5 w-3.5 mt-0.5 flex-shrink-0 ${TypeInfo.color}`} />
-              <h3 className="font-medium text-gray-900 text-sm line-clamp-2">{card.title}</h3>
+              <h3 className="font-medium text-gray-900 text-sm line-clamp-2">{card.title || <span className="text-gray-400 italic">Untitled note</span>}</h3>
             </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="p-1 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
-              onClick={e => { e.stopPropagation(); onEdit(card); }}
-            >
+            <Button variant="ghost" size="sm" className="p-1 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
+              onClick={e => { e.stopPropagation(); onEdit(card); }}>
               <Edit3 className="h-3 w-3 text-gray-400" />
             </Button>
           </div>
         )}
 
-        {/* Visual card: edit button + badges below image */}
         {showWideCover && (
           <div className="flex items-center justify-between mb-2">
             <TypeIcon className={`h-3.5 w-3.5 flex-shrink-0 ${TypeInfo.color}`} />
-            <Button
-              variant="ghost"
-              size="sm"
-              className="p-1 opacity-0 group-hover:opacity-100 transition-opacity"
-              onClick={e => { e.stopPropagation(); onEdit(card); }}
-            >
+            <Button variant="ghost" size="sm" className="p-1 opacity-0 group-hover:opacity-100"
+              onClick={e => { e.stopPropagation(); onEdit(card); }}>
               <Edit3 className="h-3 w-3 text-gray-400" />
             </Button>
           </div>
@@ -181,43 +206,99 @@ export function KanbanCard({ card, onEdit, isDragging, owners = [], projects = [
         {/* Badges */}
         <div className="flex flex-wrap items-center gap-1.5 mb-2">
           {card.project && (
-            <Badge
-              variant="secondary"
-              className="text-xs"
-              style={{
-                backgroundColor: projects.find(p => p.name === card.project)?.color || undefined,
-                color: projects.find(p => p.name === card.project)?.color ? "white" : undefined,
-              }}
-            >
+            <Badge variant="secondary" className="text-xs"
+              style={{ backgroundColor: projects.find(p => p.name === card.project)?.color || undefined, color: projects.find(p => p.name === card.project)?.color ? "white" : undefined }}>
               {card.project}
             </Badge>
           )}
-          {priority && (
+          {priority && cardType !== "note" && cardType !== "habit" && (
             <Badge variant="outline" className={`text-xs border ${priority.color}`}>
-              <span className={`w-1.5 h-1.5 rounded-full ${priority.dot} mr-1`} />
-              {priority.label}
+              <span className={`w-1.5 h-1.5 rounded-full ${priority.dot} mr-1`} />{priority.label}
             </Badge>
           )}
         </div>
 
-        {/* Bookmark: auto-tags + time badge */}
+        {/* NOTE: show markdown preview */}
+        {cardType === "note" && card.description && (
+          <div className="text-xs text-gray-600 space-y-0.5 mb-2 max-h-24 overflow-hidden">
+            {renderMarkdown(card.description.slice(0, 300))}
+          </div>
+        )}
+
+        {/* GIFT: recipient, occasion, status */}
+        {cardType === "gift" && (
+          <div className="space-y-1.5 mb-2">
+            {(card.recipient || card.occasion) && (
+              <div className="flex flex-wrap gap-1.5">
+                {card.recipient && <span className="flex items-center gap-1 text-xs bg-pink-50 text-pink-700 border border-pink-100 rounded-full px-2 py-0.5">👤 {card.recipient}</span>}
+                {card.occasion && <span className="flex items-center gap-1 text-xs bg-pink-50 text-pink-600 border border-pink-100 rounded-full px-2 py-0.5">📅 {card.occasion}</span>}
+              </div>
+            )}
+            {(card.budgetEstimated || card.budgetActual) && (
+              <div className="text-xs text-gray-500 flex gap-2">
+                {card.budgetEstimated && <span>Est: <strong>{card.budgetEstimated}</strong></span>}
+                {card.budgetActual && <span>Actual: <strong>{card.budgetActual}</strong></span>}
+              </div>
+            )}
+            {giftStatusCfg && (
+              <Badge variant="outline" className={`text-xs border ${giftStatusCfg.color}`}>{giftStatusCfg.label}</Badge>
+            )}
+          </div>
+        )}
+
+        {/* HABIT: frequency + streak + one-click check-in */}
+        {cardType === "habit" && (
+          <div className="mb-2">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                {card.habitFrequency && (
+                  <span className="text-xs bg-teal-50 text-teal-700 border border-teal-100 rounded-full px-2 py-0.5 font-medium capitalize">{card.habitFrequency}</span>
+                )}
+                {(card.habitStreak || 0) > 0 && (
+                  <span className="flex items-center gap-1 text-xs text-orange-600 font-semibold">
+                    <Flame className="h-3.5 w-3.5 fill-orange-400" />{card.habitStreak}
+                  </span>
+                )}
+              </div>
+              <button
+                onClick={handleHabitCheckIn}
+                disabled={isCheckedToday || updateCard.isPending}
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold transition-all ${
+                  isCheckedToday
+                    ? "bg-teal-100 text-teal-700 cursor-default"
+                    : "bg-teal-600 text-white hover:bg-teal-700 active:scale-95"
+                }`}
+              >
+                <Check className="h-3 w-3" />
+                {isCheckedToday ? "Done today" : "Check in"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* BOOKMARK: auto-tags + time */}
         {cardType === "bookmark" && (autoTags.length > 0 || card.timeToConsume) && (
           <div className="flex flex-wrap gap-1 mb-2">
             {autoTags.map(tag => (
-              <span key={tag} className="px-2 py-0.5 rounded-full bg-purple-50 text-purple-600 text-xs font-medium border border-purple-100">
-                {tag}
-              </span>
+              <span key={tag} className="px-2 py-0.5 rounded-full bg-purple-50 text-purple-600 text-xs font-medium border border-purple-100">{tag}</span>
             ))}
             {card.timeToConsume && (
               <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-gray-50 text-gray-500 text-xs border border-gray-200">
-                <Clock className="h-2.5 w-2.5" />
-                {card.timeToConsume}
+                <Clock className="h-2.5 w-2.5" />{card.timeToConsume}
               </span>
             )}
           </div>
         )}
 
-        {/* Idea: link preview snippet */}
+        {/* BOOKMARK: highlight */}
+        {cardType === "bookmark" && card.highlight && (
+          <div className="flex items-start gap-1.5 bg-purple-50 border-l-2 border-purple-300 px-2.5 py-2 mb-2 rounded-r-lg">
+            <Quote className="h-3 w-3 text-purple-400 mt-0.5 flex-shrink-0" />
+            <p className="text-xs text-gray-600 italic line-clamp-2">{card.highlight}</p>
+          </div>
+        )}
+
+        {/* IDEA: link preview snippet */}
         {cardType === "idea" && !isVisual && linkPreview?.title && (
           <div className="flex items-start gap-1.5 bg-amber-50 border border-amber-100 rounded-lg px-2.5 py-2 mb-2">
             <Link className="h-3 w-3 text-amber-500 mt-0.5 flex-shrink-0" />
@@ -228,21 +309,11 @@ export function KanbanCard({ card, onEdit, isDragging, owners = [], projects = [
           </div>
         )}
 
-        {/* Bookmark: highlight/quote */}
-        {cardType === "bookmark" && card.highlight && (
-          <div className="flex items-start gap-1.5 bg-purple-50 border-l-2 border-purple-300 px-2.5 py-2 mb-2 rounded-r-lg">
-            <Quote className="h-3 w-3 text-purple-400 mt-0.5 flex-shrink-0" />
-            <p className="text-xs text-gray-600 italic line-clamp-2">{card.highlight}</p>
-          </div>
-        )}
-
-        {/* Purchase: shipping progress */}
+        {/* PURCHASE: shipping progress */}
         {cardType === "purchase" && shippingStage && (
           <div className="mb-2">
             <div className="flex gap-0.5 mb-1">
-              {SHIPPING_STAGES.map((s, i) => (
-                <div key={s.value} className={`flex-1 h-1.5 rounded-full ${i <= stageIndex ? "bg-emerald-500" : "bg-gray-200"}`} />
-              ))}
+              {SHIPPING_STAGES.map((s, i) => <div key={s.value} className={`flex-1 h-1.5 rounded-full ${i <= stageIndex ? "bg-emerald-500" : "bg-gray-200"}`} />)}
             </div>
             <div className="flex items-center gap-1">
               {StageIcon && <StageIcon className="h-3 w-3 text-emerald-600" />}
@@ -252,7 +323,7 @@ export function KanbanCard({ card, onEdit, isDragging, owners = [], projects = [
           </div>
         )}
 
-        {/* Description (task only) */}
+        {/* TASK: description */}
         {cardType === "task" && card.description && (
           <p className="text-gray-500 text-xs mb-2 line-clamp-2">{card.description}</p>
         )}
@@ -262,7 +333,7 @@ export function KanbanCard({ card, onEdit, isDragging, owners = [], projects = [
           <div className="flex items-center gap-1.5 mb-2">
             <CheckSquare className="h-3 w-3 text-gray-400 flex-shrink-0" />
             <div className="flex-1 bg-gray-100 rounded-full h-1.5">
-              <div className="bg-green-500 h-1.5 rounded-full transition-all" style={{ width: `${(checkedCount / checklist.length) * 100}%` }} />
+              <div className="bg-green-500 h-1.5 rounded-full" style={{ width: `${(checkedCount / checklist.length) * 100}%` }} />
             </div>
             <span className="text-xs text-gray-400">{checkedCount}/{checklist.length}</span>
           </div>
@@ -276,9 +347,7 @@ export function KanbanCard({ card, onEdit, isDragging, owners = [], projects = [
               <span>{format(dueDate, "MMM dd")}</span>
             </div>
           )}
-          {card.price && cardType === "purchase" && !dueDate && (
-            <span className="text-xs text-gray-500 font-medium">{card.price}</span>
-          )}
+          {card.price && cardType === "purchase" && !dueDate && <span className="text-gray-500 font-medium">{card.price}</span>}
           {card.owner && (
             <div className="flex items-center space-x-1 ml-auto">
               <div className="w-5 h-5 rounded-full flex items-center justify-center" style={{ backgroundColor: getOwnerColor(card.owner, owners) }}>

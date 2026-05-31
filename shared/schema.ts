@@ -69,6 +69,19 @@ export const cards = pgTable("cards", {
   highlight: text("highlight"),
   timeToConsume: text("time_to_consume"),
   autoTags: jsonb("auto_tags"),
+  // Note type
+  isPinned: text("is_pinned").default("false"),
+  // Gift type
+  recipient: text("recipient"),
+  occasion: text("occasion"),
+  budgetEstimated: text("budget_estimated"),
+  budgetActual: text("budget_actual"),
+  giftStatus: text("gift_status"),
+  // Habit type
+  habitFrequency: text("habit_frequency"),
+  habitStreak: integer("habit_streak").default(0),
+  habitLastChecked: text("habit_last_checked"),
+  habitLog: jsonb("habit_log"),
 });
 
 export const insertColumnSchema = createInsertSchema(columns).omit({

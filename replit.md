@@ -48,9 +48,13 @@ When creating a new card, you first choose a type — this shapes the fields you
 - **Task** — standard card with title, description, due date, owner, priority
 - **Idea** — paste a URL and get an auto-generated link preview (image, title, description); plus notes
 - **Purchase** — item image URL, vendor, price, tracking number, and a visual 4-stage shipping progress bar (Ordered → Shipped → Out for Delivery → Arrived)
+- **Bookmark** — URL with auto-tags, time-to-consume badge, and a key quote/highlight field
+- **Note / Scratchpad** — large plain-text area with inline markdown (bold, bullets, headings); can be pinned to top of column; "Convert to →" button converts to Task, Purchase, Gift, Bookmark, or Idea
+- **Gift / Occasion** — recipient, occasion/deadline text, estimated vs actual budget, status progression (💡 Idea → 🛠 In Progress → 🎁 Wrapped & Ready)
+- **Habit / Routine** — frequency toggle (Daily/Weekly/Fortnightly), streak counter with flame icon, one-click "Check in" button directly on the card face (no modal needed); resets per frequency window
 - **All types** — optional checklist sub-tasks with checkboxes and a progress bar
 
-Cards on the board visually reflect their type: type icon, cover image for purchases, link preview snippet for ideas, checklist progress bar, and shipping stage indicator.
+Cards on the board visually reflect their type: type icon, cover image for purchases, link preview snippet for ideas, checklist progress bar, shipping stage indicator, gift status badge, habit streak + check-in button, pinned note indicator (orange ring + pin icon).
 
 ## AI Command Bar
 - Activated via the sparkle AI button in the header or Ctrl+K keyboard shortcut

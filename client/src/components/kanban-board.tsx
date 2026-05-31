@@ -336,7 +336,12 @@ export function KanbanBoard() {
               {columns.map((column) => {
                 const columnCards = cards
                   .filter(card => card.columnId === column.id)
-                  .sort((a, b) => a.position - b.position);
+                  .sort((a, b) => {
+                    const aPinned = a.isPinned === "true" ? 0 : 1;
+                    const bPinned = b.isPinned === "true" ? 0 : 1;
+                    if (aPinned !== bPinned) return aPinned - bPinned;
+                    return a.position - b.position;
+                  });
                 
                 return (
                   <KanbanColumn
