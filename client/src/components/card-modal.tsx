@@ -73,6 +73,23 @@ const CARD_TYPES = [
   { value: "gift",     label: "Gift / Occasion", description: "Track gift ideas with recipient, budget & status",                         icon: Gift,          color: "bg-pink-50 border-pink-200 text-pink-700",        selectedColor: "bg-pink-600 text-white border-pink-600" },
 ];
 
+const TYPE_PROJECT_HINTS: Record<string, string[]> = {
+  purchase: ["shopping", "shop", "buy", "order", "purchase"],
+  bookmark: ["bookmark", "reading", "media", "podcast", "listen", "watch", "learn"],
+  idea:     ["idea", "creative", "concept", "brainstorm", "inspiration"],
+  gift:     ["gift", "occasion", "birthday", "christmas", "present"],
+  habit:    ["habit", "routine", "health", "wellness", "fitness"],
+  note:     [],
+  task:     ["work", "task", "project", "personal"],
+};
+
+function getDefaultProjectForType(type: string, projects: Project[]): string {
+  const hints = TYPE_PROJECT_HINTS[type] || [];
+  if (hints.length === 0) return "none";
+  const match = projects.find(p => hints.some(h => p.name.toLowerCase().includes(h)));
+  return match ? match.name : "none";
+}
+
 function generateId() { return Math.random().toString(36).slice(2, 10); }
 
 export function CardModal({ isOpen, onClose, card, columns, projects, owners, defaultColumnId }: CardModalProps) {
@@ -286,7 +303,13 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
                 );
               })}
             </div>
-            <Button className="w-full" onClick={() => setStep("form")}>
+            <Button className="w-full" onClick={() => {
+              const defaultProject = getDefaultProjectForType(cardType, projects);
+              if (defaultProject !== "none") {
+                setFormData(prev => ({ ...prev, project: defaultProject }));
+              }
+              setStep("form");
+            }}>
               Continue as {CARD_TYPES.find(t => t.value === cardType)?.label}
             </Button>
           </div>

@@ -28,10 +28,15 @@ interface KanbanColumnProps {
 }
 
 const columnIndicatorColors: Record<string, string> = {
-  "To Do": "bg-gray-400",
-  "Doing": "bg-amber-400",
-  "Done": "bg-green-500",
-  default: "bg-blue-400",
+  "Inbox / Scratchpad":   "bg-indigo-400",
+  "Backlog / Ideas":      "bg-purple-400",
+  "Queue / To Do":        "bg-orange-400",
+  "Active / In Progress": "bg-amber-400",
+  "Archived / Done":      "bg-green-500",
+  "To Do":                "bg-gray-400",
+  "Doing":                "bg-amber-400",
+  "Done":                 "bg-green-500",
+  default:                "bg-blue-400",
 };
 
 function getColumnColor(title: string): string {

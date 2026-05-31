@@ -430,9 +430,11 @@ export class DatabaseStorage implements IStorage {
     }
 
     const defaultProjects = [
-      { name: "Website Redesign", color: "#3B82F6" },
-      { name: "Mobile App", color: "#10B981" },
-      { name: "Marketing Campaign", color: "#8B5CF6" }
+      { name: "Shopping",  color: "#10B981" },
+      { name: "Podcasts",  color: "#8B5CF6" },
+      { name: "Ideas",     color: "#F59E0B" },
+      { name: "Work",      color: "#3B82F6" },
+      { name: "Personal",  color: "#EC4899" },
     ];
 
     const createdProjects = [];
@@ -441,12 +443,7 @@ export class DatabaseStorage implements IStorage {
       createdProjects.push(project);
     }
 
-    const defaultOwners = [
-      { name: "John Smith", email: "john@example.com" },
-      { name: "Sarah Johnson", email: "sarah@example.com" },
-      { name: "Mike Chen", email: "mike@example.com" }
-    ];
-
+    const defaultOwners: { name: string; email: string }[] = [];
     const createdOwners = [];
     for (const owner of defaultOwners) {
       const createdOwner = await this.createOwner(owner);
@@ -454,9 +451,11 @@ export class DatabaseStorage implements IStorage {
     }
 
     const defaultColumns = [
-      { title: "To Do", position: 0 },
-      { title: "Doing", position: 1 },
-      { title: "Done", position: 2 }
+      { title: "Inbox / Scratchpad",   position: 0 },
+      { title: "Backlog / Ideas",      position: 1 },
+      { title: "Queue / To Do",        position: 2 },
+      { title: "Active / In Progress", position: 3 },
+      { title: "Archived / Done",      position: 4 },
     ];
 
     const createdColumns = [];
