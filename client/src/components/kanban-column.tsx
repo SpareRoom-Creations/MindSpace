@@ -1,16 +1,18 @@
-import { useState } from "react";
-import { Plus, MoreHorizontal, Trash2 } from "lucide-react";
+import { useState, useRef } from "react";
+import { Plus, MoreHorizontal, Trash2, Link, Loader2 } from "lucide-react";
 import { Droppable, Draggable } from "@/lib/dnd";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { 
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { KanbanCard } from "./kanban-card";
+import { useCreateCard } from "@/hooks/use-kanban";
+import { apiRequest } from "@/lib/queryClient";
 import type { Column, Card, Owner, Project } from "@shared/schema";
 
 interface KanbanColumnProps {
@@ -36,19 +38,32 @@ function getColumnColor(title: string): string {
   return columnIndicatorColors[title] || columnIndicatorColors.default;
 }
 
-export function KanbanColumn({ 
-  column, 
-  cards, 
-  onEditCard, 
-  onAddCard, 
-  onUpdateColumn, 
+function isUrl(str: string): boolean {
+  try {
+    const u = new URL(str);
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+export function KanbanColumn({
+  column,
+  cards,
+  onEditCard,
+  onAddCard,
+  onUpdateColumn,
   onDeleteColumn,
   canDelete,
   owners,
-  projects
+  projects,
 }: KanbanColumnProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [title, setTitle] = useState(column.title);
+  const [quickPaste, setQuickPaste] = useState("");
+  const [quickPasteLoading, setQuickPasteLoading] = useState(false);
+  const quickPasteRef = useRef<HTMLInputElement>(null);
+  const createCard = useCreateCard();
 
   const handleTitleSubmit = () => {
     if (title.trim() && title !== column.title) {
@@ -58,11 +73,67 @@ export function KanbanColumn({
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter") {
-      handleTitleSubmit();
+    if (e.key === "Enter") handleTitleSubmit();
+    else if (e.key === "Escape") { setTitle(column.title); setIsEditing(false); }
+  };
+
+  const handleQuickPaste = async (e: React.KeyboardEvent<HTMLInputElement> | React.ClipboardEvent<HTMLInputElement>, pastedValue?: string) => {
+    const value = pastedValue ?? quickPaste;
+    if (!isUrl(value.trim())) return;
+
+    setQuickPasteLoading(true);
+    try {
+      let cardTitle = value;
+      let linkPreviewData = null;
+      let autoTags: string[] = [];
+      let timeToConsume = "";
+
+      try {
+        const res = await apiRequest("POST", "/api/link-preview", { url: value.trim() });
+        const data = await res.json();
+        if (data.title) cardTitle = data.title;
+        linkPreviewData = data;
+        autoTags = data.autoTags || [];
+        timeToConsume = data.timeToConsume || "";
+      } catch {
+        // Use URL as title fallback
+      }
+
+      await createCard.mutateAsync({
+        title: cardTitle,
+        columnId: column.id,
+        position: 0,
+        cardType: "bookmark",
+        linkUrl: value.trim(),
+        linkPreviewData,
+        autoTags: autoTags.length > 0 ? autoTags : null,
+        timeToConsume: timeToConsume || null,
+        priority: "medium",
+      } as any);
+
+      setQuickPaste("");
+      quickPasteRef.current?.blur();
+    } catch {
+      // silently fail
+    } finally {
+      setQuickPasteLoading(false);
+    }
+  };
+
+  const handleQuickPasteKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter" && quickPaste.trim()) {
+      handleQuickPaste(e);
     } else if (e.key === "Escape") {
-      setTitle(column.title);
-      setIsEditing(false);
+      setQuickPaste("");
+      quickPasteRef.current?.blur();
+    }
+  };
+
+  const handleQuickPasteChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setQuickPaste(value);
+    if (isUrl(value.trim())) {
+      handleQuickPaste(e as any, value.trim());
     }
   };
 
@@ -75,7 +146,7 @@ export function KanbanColumn({
             {isEditing ? (
               <Input
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                onChange={e => setTitle(e.target.value)}
                 onBlur={handleTitleSubmit}
                 onKeyDown={handleKeyPress}
                 className="font-semibold text-gray-900 bg-transparent border-none outline-none focus:bg-gray-50 px-1 py-1 rounded h-auto"
@@ -91,9 +162,7 @@ export function KanbanColumn({
             )}
           </div>
           <div className="flex items-center space-x-1">
-            <Badge variant="secondary" className="text-xs">
-              {cards.length}
-            </Badge>
+            <Badge variant="secondary" className="text-xs">{cards.length}</Badge>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="sm" className="p-1">
@@ -102,24 +171,36 @@ export function KanbanColumn({
               </DropdownMenuTrigger>
               <DropdownMenuContent>
                 <DropdownMenuItem onClick={() => onAddCard(column.id)}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Add Card
+                  <Plus className="h-4 w-4 mr-2" />Add Card
                 </DropdownMenuItem>
                 {canDelete && (
-                  <DropdownMenuItem 
-                    onClick={() => onDeleteColumn(column.id)}
-                    className="text-red-600"
-                  >
-                    <Trash2 className="h-4 w-4 mr-2" />
-                    Delete Column
+                  <DropdownMenuItem onClick={() => onDeleteColumn(column.id)} className="text-red-600">
+                    <Trash2 className="h-4 w-4 mr-2" />Delete Column
                   </DropdownMenuItem>
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
         </div>
+
+        {/* Quick Paste URL input */}
+        <div className="relative mt-3">
+          <Link className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-gray-300 pointer-events-none" />
+          {quickPasteLoading && (
+            <Loader2 className="absolute right-2.5 top-2.5 h-3.5 w-3.5 text-purple-400 animate-spin" />
+          )}
+          <Input
+            ref={quickPasteRef}
+            value={quickPaste}
+            onChange={handleQuickPasteChange}
+            onKeyDown={handleQuickPasteKeyDown}
+            placeholder="Paste a URL to quick-save..."
+            className="pl-7 pr-7 h-8 text-xs text-gray-500 placeholder:text-gray-300 border-dashed border-gray-200 focus:border-purple-300 focus:ring-purple-100"
+            disabled={quickPasteLoading}
+          />
+        </div>
       </div>
-      
+
       <Droppable droppableId={column.id.toString()}>
         {(provided, snapshot) => (
           <div
@@ -130,17 +211,9 @@ export function KanbanColumn({
             }`}
           >
             {cards.map((card, index) => (
-              <Draggable 
-                key={card.id} 
-                draggableId={card.id.toString()} 
-                index={index}
-              >
+              <Draggable key={card.id} draggableId={card.id.toString()} index={index}>
                 {(provided, snapshot) => (
-                  <div
-                    ref={provided.innerRef}
-                    {...provided.draggableProps}
-                    {...provided.dragHandleProps}
-                  >
+                  <div ref={provided.innerRef} {...provided.draggableProps} {...provided.dragHandleProps}>
                     <KanbanCard
                       card={card}
                       onEdit={onEditCard}
@@ -153,7 +226,7 @@ export function KanbanColumn({
               </Draggable>
             ))}
             {provided.placeholder}
-            
+
             <Button
               variant="ghost"
               className="w-full p-3 border-2 border-dashed border-gray-300 rounded-lg text-gray-500 hover:border-gray-400 hover:text-gray-600 transition-colors text-sm"

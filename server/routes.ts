@@ -296,19 +296,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return;
       }
 
-      const response = await fetch(url, {
-        headers: { "User-Agent": "Mozilla/5.0 (compatible; ProjectFlow/1.0)" },
-        signal: AbortSignal.timeout(8000),
-      });
-
-      if (!response.ok) {
-        res.status(400).json({ message: "Could not fetch URL" });
-        return;
+      // Auto-detect URL type for tags + time estimate
+      function detectUrlMeta(u: string): { tags: string[]; timeToConsume: string; urlType: string } {
+        const l = u.toLowerCase();
+        if (l.includes("youtube.com") || l.includes("youtu.be") || l.includes("vimeo.com"))
+          return { tags: ["Video"], timeToConsume: "Video", urlType: "video" };
+        if (l.includes("spotify.com/episode") || l.includes("podcasts.apple.com") || l.includes("podbean.com") || l.includes("anchor.fm") || l.includes("overcast.fm") || l.includes("pocketcasts.com") || l.includes("buzzsprout.com") || l.includes("simplecast.com"))
+          return { tags: ["Podcast", "Audio"], timeToConsume: "Audio", urlType: "audio" };
+        if (l.includes("instagram.com") || l.includes("pinterest.com") || l.includes("behance.net") || l.includes("dribbble.com") || l.includes("unsplash.com"))
+          return { tags: ["Visual", "Inspiration"], timeToConsume: "< 5 mins", urlType: "visual" };
+        if (l.includes("medium.com") || l.includes("substack.com"))
+          return { tags: ["Reading"], timeToConsume: "Deep Dive", urlType: "article" };
+        if (l.includes("twitter.com") || l.includes("x.com"))
+          return { tags: ["Social"], timeToConsume: "< 5 mins", urlType: "social" };
+        if (l.includes("github.com"))
+          return { tags: ["Code", "Reference"], timeToConsume: "5–15 mins", urlType: "article" };
+        if (l.includes("reddit.com"))
+          return { tags: ["Discussion"], timeToConsume: "5–15 mins", urlType: "article" };
+        if (l.includes("netflix.com") || l.includes("hulu.com") || l.includes("disneyplus.com") || l.includes("primevideo.com"))
+          return { tags: ["Video", "Streaming"], timeToConsume: "Video", urlType: "video" };
+        if (l.includes("amazon.com") || l.includes("etsy.com") || l.includes("ebay.com"))
+          return { tags: ["Shopping"], timeToConsume: "< 5 mins", urlType: "shopping" };
+        if (l.includes("spotify.com"))
+          return { tags: ["Music", "Audio"], timeToConsume: "Audio", urlType: "audio" };
+        return { tags: ["Article"], timeToConsume: "5–15 mins", urlType: "article" };
       }
 
-      const html = await response.text();
+      const { tags, timeToConsume, urlType } = detectUrlMeta(url);
+
+      // For video/audio, return early with just detection — no HTML fetch needed
+      if (urlType === "video" || urlType === "audio") {
+        // Still try to fetch for better title/image
+      }
+
+      let html = "";
+      try {
+        const response = await fetch(url, {
+          headers: { "User-Agent": "Mozilla/5.0 (compatible; ProjectFlow/1.0)" },
+          signal: AbortSignal.timeout(8000),
+        });
+        if (response.ok) {
+          html = await response.text();
+        }
+      } catch {
+        // Proceed with just URL-based detection
+      }
 
       const getMeta = (property: string): string | undefined => {
+        if (!html) return undefined;
         const ogMatch = html.match(new RegExp(`<meta[^>]+property=["']og:${property}["'][^>]+content=["']([^"']+)["']`, "i"));
         if (ogMatch) return ogMatch[1];
         const nameMatch = html.match(new RegExp(`<meta[^>]+name=["']${property}["'][^>]+content=["']([^"']+)["']`, "i"));
@@ -319,12 +354,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
 
+      // Estimate reading time from word count
+      let computedTimeToConsume = timeToConsume;
+      if (html && urlType === "article") {
+        const textContent = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+        const wordCount = textContent.split(" ").length;
+        const minutesRead = Math.round(wordCount / 200);
+        if (minutesRead <= 4) computedTimeToConsume = "< 5 mins";
+        else if (minutesRead <= 15) computedTimeToConsume = "5–15 mins";
+        else computedTimeToConsume = "Deep Dive";
+      }
+
       const preview = {
         title: getMeta("title") || (titleMatch ? titleMatch[1].trim() : undefined),
         description: getMeta("description"),
         image: getMeta("image"),
         siteName: getMeta("site_name"),
         url,
+        autoTags: tags,
+        timeToConsume: computedTimeToConsume,
+        urlType,
       };
 
       res.json(preview);

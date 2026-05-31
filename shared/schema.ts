@@ -65,6 +65,10 @@ export const cards = pgTable("cards", {
   shippingStage: text("shipping_stage"),
   vendor: text("vendor"),
   price: text("price"),
+  // Bookmark type
+  highlight: text("highlight"),
+  timeToConsume: text("time_to_consume"),
+  autoTags: jsonb("auto_tags"),
 });
 
 export const insertColumnSchema = createInsertSchema(columns).omit({

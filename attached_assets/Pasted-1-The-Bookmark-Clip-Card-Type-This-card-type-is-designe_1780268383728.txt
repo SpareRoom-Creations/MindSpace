@@ -1,0 +1,20 @@
+1. The "Bookmark / Clip" Card Type
+This card type is designed for things you stumble across online and want to store for later inspiration—articles, design portfolios, cool tools, or reference material.
+
+Auto-Extracted Tags/Categories: Have Replit write a script that attempts to auto-tag the bookmark based on the domain or meta-tags (e.g., if the URL contains "medium.com" or "substack.com", it auto-applies a Reading tag; if it's "youtube.com" or "vimeo.com", it tags it Video).
+
+"Time to Consume" Estimate: A tiny field that either estimates reading time based on word count (if scraping the article) or allows you to quickly log a badge like < 5 mins, Deep Dive, or Video. This helps you pick what to look at later based on how much time you have.
+
+Highlight / Key Quote Box: A dedicated text area separate from the description where you can paste the exact quote, code snippet, or paragraph that made you want to save the link in the first place.
+
+2. Actionable Quick-Buttons based on URL Type
+To make the cards feel genuinely interactive, the card front can dynamically display a specific action button depending on what kind of link you saved:
+
+Audio/Video Links: If it's a podcast or video link, show a mini "Play" icon directly on the card face in the Kanban view so you can launch it in a new tab without opening the card details.
+
+Social/Image Links: If it's an Instagram or Pinterest link, ensure the image preview takes up the full width of the card top, turning that column into a beautiful, visual mood board.
+
+A Workflow Tip: The "Quick Drop" Column
+If you start saving a lot of links, opening a modal, changing the type to "Bookmark", and pasting the link can feel like a chore.
+
+You can ask Replit to create a "Quick Paste" input box right at the top of an "Inbox" or "Ideas" column. If you paste a valid URL into that box and hit enter, the app can automatically create a card, detect it's a link, run the background scraping script for the image and title, and drop it straight into the column as a completed Bookmark card in one click.
