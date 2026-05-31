@@ -27,6 +27,14 @@ interface KanbanColumnProps {
   projects: Project[];
 }
 
+const columnCaptions: Record<string, string> = {
+  "Inbox / Scratchpad":   "The Braindump List",
+  "Backlog / Ideas":      "The Someday List",
+  "Queue / To Do":        "The Next List",
+  "Active / In Progress": "The Doing List",
+  "Archived / Done":      "The Completed List",
+};
+
 const columnIndicatorColors: Record<string, string> = {
   "Inbox / Scratchpad":   "bg-indigo-400",
   "Backlog / Ideas":      "bg-purple-400",
@@ -168,6 +176,7 @@ export function KanbanColumn({
           </div>
           <div className="flex items-center space-x-1">
             <Badge variant="secondary" className="text-xs">{cards.length}</Badge>
+
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="sm" className="p-1">
@@ -187,6 +196,9 @@ export function KanbanColumn({
             </DropdownMenu>
           </div>
         </div>
+        {columnCaptions[column.title] && (
+          <p className="text-xs text-gray-400 mt-1 pl-5">{columnCaptions[column.title]}</p>
+        )}
 
         {/* Quick Paste URL input */}
         <div className="relative mt-3">
