@@ -43,6 +43,15 @@ A comprehensive Kanban Board application with customizable columns, drag-and-dro
 - `client/src/pages/archive.tsx` - Archive page with search, restore, and delete
 - `client/src/hooks/use-kanban.ts` - Data fetching hooks including archive hooks
 
+## Card Types
+When creating a new card, you first choose a type — this shapes the fields you see:
+- **Task** — standard card with title, description, due date, owner, priority
+- **Idea** — paste a URL and get an auto-generated link preview (image, title, description); plus notes
+- **Purchase** — item image URL, vendor, price, tracking number, and a visual 4-stage shipping progress bar (Ordered → Shipped → Out for Delivery → Arrived)
+- **All types** — optional checklist sub-tasks with checkboxes and a progress bar
+
+Cards on the board visually reflect their type: type icon, cover image for purchases, link preview snippet for ideas, checklist progress bar, and shipping stage indicator.
+
 ## AI Command Bar
 - Activated via the sparkle AI button in the header or Ctrl+K keyboard shortcut
 - Accepts natural language commands like "Create a column called Backlog and move all high priority cards there"

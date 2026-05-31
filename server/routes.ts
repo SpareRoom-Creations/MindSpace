@@ -287,6 +287,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Link preview endpoint
+  app.post("/api/link-preview", async (req, res) => {
+    try {
+      const { url } = req.body;
+      if (!url || typeof url !== "string") {
+        res.status(400).json({ message: "URL is required" });
+        return;
+      }
+
+      const response = await fetch(url, {
+        headers: { "User-Agent": "Mozilla/5.0 (compatible; ProjectFlow/1.0)" },
+        signal: AbortSignal.timeout(8000),
+      });
+
+      if (!response.ok) {
+        res.status(400).json({ message: "Could not fetch URL" });
+        return;
+      }
+
+      const html = await response.text();
+
+      const getMeta = (property: string): string | undefined => {
+        const ogMatch = html.match(new RegExp(`<meta[^>]+property=["']og:${property}["'][^>]+content=["']([^"']+)["']`, "i"));
+        if (ogMatch) return ogMatch[1];
+        const nameMatch = html.match(new RegExp(`<meta[^>]+name=["']${property}["'][^>]+content=["']([^"']+)["']`, "i"));
+        if (nameMatch) return nameMatch[1];
+        const revMatch = html.match(new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+(?:property=["']og:${property}["']|name=["']${property}["'])`, "i"));
+        return revMatch?.[1];
+      };
+
+      const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
+
+      const preview = {
+        title: getMeta("title") || (titleMatch ? titleMatch[1].trim() : undefined),
+        description: getMeta("description"),
+        image: getMeta("image"),
+        siteName: getMeta("site_name"),
+        url,
+      };
+
+      res.json(preview);
+    } catch (error: any) {
+      res.status(500).json({ message: "Failed to fetch link preview" });
+    }
+  });
+
   // AI Command endpoint
   app.post("/api/ai-command", async (req, res) => {
     try {

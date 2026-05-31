@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, timestamp, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -24,6 +24,22 @@ export const owners = pgTable("owners", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export type ChecklistItem = {
+  id: string;
+  text: string;
+  checked: boolean;
+};
+
+export type LinkPreview = {
+  title?: string;
+  description?: string;
+  image?: string;
+  siteName?: string;
+  url?: string;
+};
+
+export type ShippingStage = "ordered" | "shipped" | "out_for_delivery" | "arrived";
+
 export const cards = pgTable("cards", {
   id: serial("id").primaryKey(),
   title: text("title").notNull(),
@@ -35,6 +51,20 @@ export const cards = pgTable("cards", {
   columnId: integer("column_id").notNull(),
   position: integer("position").notNull(),
   archivedAt: text("archived_at"),
+  // Card type system
+  cardType: text("card_type").default("task"),
+  // Rich media
+  imageUrl: text("image_url"),
+  // Idea type
+  linkUrl: text("link_url"),
+  linkPreviewData: jsonb("link_preview_data"),
+  // Checklist (any type)
+  checklistItems: jsonb("checklist_items"),
+  // Purchase type
+  trackingNumber: text("tracking_number"),
+  shippingStage: text("shipping_stage"),
+  vendor: text("vendor"),
+  price: text("price"),
 });
 
 export const insertColumnSchema = createInsertSchema(columns).omit({
