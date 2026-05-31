@@ -82,7 +82,7 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
     title: "", project: "", description: "", dueDate: "", owner: "", priority: "medium",
     columnId: defaultColumnId || (columns[0]?.id ?? 1),
     imageUrl: "", linkUrl: "",
-    trackingNumber: "", shippingStage: "ordered" as ShippingStage, vendor: "", price: "",
+    trackingNumber: "", shippingStage: "ordered" as ShippingStage, vendor: "", price: "", estimatedDelivery: "",
     highlight: "", timeToConsume: "",
     isPinned: "false",
     recipient: "", occasion: "", budgetEstimated: "", budgetActual: "", giftStatus: "idea",
@@ -113,7 +113,7 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
           dueDate: card.dueDate || "", owner: card.owner || "unassigned", priority: card.priority || "medium",
           columnId: card.columnId, imageUrl: card.imageUrl || "", linkUrl: card.linkUrl || "",
           trackingNumber: card.trackingNumber || "", shippingStage: (card.shippingStage as ShippingStage) || "ordered",
-          vendor: card.vendor || "", price: card.price || "",
+          vendor: card.vendor || "", price: card.price || "", estimatedDelivery: card.estimatedDelivery || "",
           highlight: card.highlight || "", timeToConsume: card.timeToConsume || "",
           isPinned: card.isPinned || "false",
           recipient: card.recipient || "", occasion: card.occasion || "",
@@ -135,7 +135,7 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
           owner: validDefault ? savedDefault! : "unassigned", priority: "medium",
           columnId: defaultColumnId || (columns[0]?.id ?? 1),
           imageUrl: "", linkUrl: "", trackingNumber: "", shippingStage: "ordered",
-          vendor: "", price: "", highlight: "", timeToConsume: "", isPinned: "false",
+          vendor: "", price: "", estimatedDelivery: "", highlight: "", timeToConsume: "", isPinned: "false",
           recipient: "", occasion: "", budgetEstimated: "", budgetActual: "", giftStatus: "idea",
           habitFrequency: "daily", habitStreak: 0, habitLastChecked: "",
         });
@@ -186,6 +186,7 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
     shippingStage: cardType === "purchase" ? formData.shippingStage : null,
     vendor: cardType === "purchase" ? (formData.vendor || null) : null,
     price: cardType === "purchase" ? (formData.price || null) : null,
+    estimatedDelivery: cardType === "purchase" ? (formData.estimatedDelivery || null) : null,
     highlight: cardType === "bookmark" ? (formData.highlight || null) : null,
     timeToConsume: cardType === "bookmark" ? (formData.timeToConsume || null) : null,
     autoTags: cardType === "bookmark" ? (autoTags.length > 0 ? autoTags : null) : null,
@@ -481,6 +482,7 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
                   <div><Label className="text-sm font-medium text-gray-700 mb-2">Store / Vendor</Label><Input value={formData.vendor} onChange={e => setFormData(prev => ({ ...prev, vendor: e.target.value }))} placeholder="Amazon, Etsy..." /></div>
                   <div><Label className="text-sm font-medium text-gray-700 mb-2">Price</Label><Input value={formData.price} onChange={e => setFormData(prev => ({ ...prev, price: e.target.value }))} placeholder="$0.00" /></div>
                   <div><Label className="text-sm font-medium text-gray-700 mb-2">Tracking Number</Label><Input value={formData.trackingNumber} onChange={e => setFormData(prev => ({ ...prev, trackingNumber: e.target.value }))} placeholder="1Z999AA..." /></div>
+                  <div><Label className="text-sm font-medium text-gray-700 mb-2">Est. Delivery Date</Label><Input type="date" value={formData.estimatedDelivery} onChange={e => setFormData(prev => ({ ...prev, estimatedDelivery: e.target.value }))} /></div>
                   <div>
                     <Label className="text-sm font-medium text-gray-700 mb-2">Shipping Stage</Label>
                     <Select value={formData.shippingStage} onValueChange={v => setFormData(prev => ({ ...prev, shippingStage: v as ShippingStage }))}>

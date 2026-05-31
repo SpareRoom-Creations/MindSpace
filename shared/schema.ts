@@ -65,6 +65,7 @@ export const cards = pgTable("cards", {
   shippingStage: text("shipping_stage"),
   vendor: text("vendor"),
   price: text("price"),
+  estimatedDelivery: text("estimated_delivery"),
   // Bookmark type
   highlight: text("highlight"),
   timeToConsume: text("time_to_consume"),

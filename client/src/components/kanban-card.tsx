@@ -320,6 +320,12 @@ export function KanbanCard({ card, onEdit, isDragging, owners = [], projects = [
               <span className="text-xs text-emerald-700 font-medium">{SHIPPING_STAGES[stageIndex]?.label}</span>
               {card.vendor && <span className="text-xs text-gray-400 ml-auto">{card.vendor}</span>}
             </div>
+            {card.estimatedDelivery && (
+              <div className="flex items-center gap-1 mt-1.5">
+                <Calendar className="h-3 w-3 text-emerald-500" />
+                <span className="text-xs text-emerald-700">Est. {format(new Date(card.estimatedDelivery), "MMM d")}</span>
+              </div>
+            )}
           </div>
         )}
 
