@@ -64,13 +64,13 @@ const HABIT_FREQUENCIES = [
 const TIME_OPTIONS = ["< 5 mins", "5–15 mins", "Deep Dive", "Video", "Audio", "Quick Watch"];
 
 const CARD_TYPES = [
-  { value: "task",     label: "Task",      description: "Track work with due dates and owners",           icon: ClipboardList, color: "bg-blue-50 border-blue-200 text-blue-700",    selectedColor: "bg-blue-600 text-white border-blue-600" },
-  { value: "idea",     label: "Idea",      description: "Capture inspiration with links & rich previews", icon: Lightbulb,     color: "bg-amber-50 border-amber-200 text-amber-700",  selectedColor: "bg-amber-500 text-white border-amber-500" },
-  { value: "purchase", label: "Purchase",  description: "Track orders with shipping stages",               icon: ShoppingBag,   color: "bg-emerald-50 border-emerald-200 text-emerald-700", selectedColor: "bg-emerald-600 text-white border-emerald-600" },
-  { value: "bookmark", label: "Bookmark",  description: "Save links with auto-tags and a key quote",      icon: Bookmark,      color: "bg-purple-50 border-purple-200 text-purple-700", selectedColor: "bg-purple-600 text-white border-purple-600" },
-  { value: "note",     label: "Note",      description: "Quick scratchpad — just write, pin to stay visible", icon: StickyNote, color: "bg-orange-50 border-orange-200 text-orange-700", selectedColor: "bg-orange-500 text-white border-orange-500" },
-  { value: "gift",     label: "Gift / Occasion", description: "Track gift ideas with recipient, budget & status", icon: Gift, color: "bg-pink-50 border-pink-200 text-pink-700",    selectedColor: "bg-pink-600 text-white border-pink-600" },
-  { value: "habit",    label: "Habit / Routine", description: "Track recurring habits with streak counter",       icon: Repeat, color: "bg-teal-50 border-teal-200 text-teal-700",  selectedColor: "bg-teal-600 text-white border-teal-600" },
+  { value: "task",     label: "Task",           description: "Track work with due dates and owners",                                       icon: ClipboardList, color: "bg-blue-50 border-blue-200 text-blue-700",       selectedColor: "bg-blue-600 text-white border-blue-600" },
+  { value: "note",     label: "Note",           description: "Quick scratchpad — just write, pin to stay visible",                         icon: StickyNote,    color: "bg-orange-50 border-orange-200 text-orange-700",  selectedColor: "bg-orange-500 text-white border-orange-500" },
+  { value: "idea",     label: "Idea",           description: "Capture creative sparks, project concepts, and sudden inspiration",          icon: Lightbulb,     color: "bg-amber-50 border-amber-200 text-amber-700",     selectedColor: "bg-amber-500 text-white border-amber-500" },
+  { value: "bookmark", label: "Bookmark",       description: "Save external web links, articles, and references with auto-previews",       icon: Bookmark,      color: "bg-purple-50 border-purple-200 text-purple-700",  selectedColor: "bg-purple-600 text-white border-purple-600" },
+  { value: "purchase", label: "Purchase",       description: "Track orders with vendor, price, and a 4-stage shipping progress bar",       icon: ShoppingBag,   color: "bg-emerald-50 border-emerald-200 text-emerald-700", selectedColor: "bg-emerald-600 text-white border-emerald-600" },
+  { value: "habit",    label: "Habit / Routine", description: "Track recurring habits with streak counter and one-click check-in",         icon: Repeat,        color: "bg-teal-50 border-teal-200 text-teal-700",        selectedColor: "bg-teal-600 text-white border-teal-600" },
+  { value: "gift",     label: "Gift / Occasion", description: "Track gift ideas with recipient, budget & status",                         icon: Gift,          color: "bg-pink-50 border-pink-200 text-pink-700",        selectedColor: "bg-pink-600 text-white border-pink-600" },
 ];
 
 function generateId() { return Math.random().toString(36).slice(2, 10); }
