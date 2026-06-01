@@ -157,14 +157,15 @@ export function KanbanBoard() {
   const handleFindSpark = () => {
     const allCards = kanbanData?.cards || [];
     const cols = kanbanData?.columns || [];
-    const backlog = cols.find(c => /backlog|idea/i.test(c.title));
-    if (!backlog) {
-      toast({ title: "No Backlog / Ideas list", description: "Create a Backlog or Ideas column to find a spark." });
+    const sourceCols = cols.filter(c => /backlog|idea|inbox|scratchpad/i.test(c.title));
+    if (sourceCols.length === 0) {
+      toast({ title: "No idea lists", description: "Create a Backlog / Ideas or Inbox / Scratchpad column to find a spark." });
       return;
     }
-    const pool = allCards.filter(c => c.columnId === backlog.id);
+    const sourceIds = new Set(sourceCols.map(c => c.id));
+    const pool = allCards.filter(c => sourceIds.has(c.columnId));
     if (pool.length === 0) {
-      toast({ title: "Nothing to spark", description: "Your Backlog / Ideas list is empty." });
+      toast({ title: "Nothing to spark", description: "Your Backlog / Ideas and Inbox / Scratchpad lists are empty." });
       return;
     }
     // Avoid re-picking the card already showing when others are available
