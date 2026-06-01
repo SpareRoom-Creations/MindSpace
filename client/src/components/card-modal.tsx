@@ -20,7 +20,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
-import { useCreateCard, useUpdateCard, useDeleteCard, useArchiveCard } from "@/hooks/use-kanban";
+import { useCreateCard, useUpdateCard, useDeleteCard, useArchiveCard, useCreateProject } from "@/hooks/use-kanban";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import type { Card, Column, Project, Owner, InsertCard, UpdateCard, ChecklistItem, LinkPreview, ShippingStage } from "@shared/schema";
@@ -118,6 +118,9 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
   const updateCard = useUpdateCard();
   const deleteCard = useDeleteCard();
   const archiveCard = useArchiveCard();
+  const createProject = useCreateProject();
+  const [newProjectName, setNewProjectName] = useState("");
+  const [showNewProjectInput, setShowNewProjectInput] = useState(false);
   const isEditing = !!card;
 
   useEffect(() => {
@@ -247,12 +250,29 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
   };
 
   const handleProjectChange = (value: string) => {
+    if (value === "__new__") {
+      setShowNewProjectInput(true);
+      return;
+    }
     const updates: Record<string, string | number> = { project: value };
     if (value !== "none") {
       const p = projects.find(p => p.name === value);
       if (p?.defaultOwner && (formData.owner === "unassigned" || !formData.owner)) updates.owner = p.defaultOwner;
     }
     setFormData(prev => ({ ...prev, ...updates }));
+  };
+
+  const handleCreateNewProject = async () => {
+    const name = newProjectName.trim();
+    if (!name) return;
+    try {
+      const created = await createProject.mutateAsync({ name, color: "#6366f1" });
+      setFormData(prev => ({ ...prev, project: created.name }));
+      setNewProjectName("");
+      setShowNewProjectInput(false);
+    } catch {
+      toast({ title: "Error", description: "Failed to create project", variant: "destructive" });
+    }
   };
 
   const addChecklistItem = () => {
@@ -589,8 +609,32 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
                 <SelectContent>
                   <SelectItem value="none">No Project</SelectItem>
                   {(projects || []).map(p => <SelectItem key={p.id} value={p.name}>{p.name}</SelectItem>)}
+                  <SelectItem value="__new__" className="text-indigo-600 font-medium">
+                    ＋ Add new project…
+                  </SelectItem>
                 </SelectContent>
               </Select>
+              {showNewProjectInput && (
+                <div className="flex gap-2 mt-2">
+                  <Input
+                    autoFocus
+                    placeholder="Project name…"
+                    value={newProjectName}
+                    onChange={e => setNewProjectName(e.target.value)}
+                    onKeyDown={e => {
+                      if (e.key === "Enter") { e.preventDefault(); handleCreateNewProject(); }
+                      if (e.key === "Escape") { setShowNewProjectInput(false); setNewProjectName(""); }
+                    }}
+                    className="h-8 text-sm"
+                  />
+                  <Button size="sm" onClick={handleCreateNewProject} disabled={!newProjectName.trim() || createProject.isPending} className="h-8 px-3">
+                    {createProject.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : "Add"}
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => { setShowNewProjectInput(false); setNewProjectName(""); }} className="h-8 px-2">
+                    <X className="h-3 w-3" />
+                  </Button>
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
