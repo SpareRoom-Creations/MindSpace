@@ -1,0 +1,1 @@
+- [Radix Select new item](radix-select-new-item.md) — selecting a just-added Select option leaves trigger blank; add item first, set value next render via ref+effect; keep "Add new…" outside the Select.
