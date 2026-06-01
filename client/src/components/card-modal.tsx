@@ -121,10 +121,13 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
   const createProject = useCreateProject();
   const [newProjectName, setNewProjectName] = useState("");
   const [showNewProjectInput, setShowNewProjectInput] = useState(false);
-  const [localProjects, setLocalProjects] = useState(projects);
+  const [extraProjects, setExtraProjects] = useState<typeof projects>([]);
   const isEditing = !!card;
 
-  useEffect(() => { setLocalProjects(projects); }, [projects]);
+  const allProjects = [
+    ...projects,
+    ...extraProjects.filter(ep => !projects.some(p => p.id === ep.id)),
+  ];
 
   useEffect(() => {
     if (isOpen) {
@@ -270,7 +273,7 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
     if (!name) return;
     try {
       const created = await createProject.mutateAsync({ name, color: "#6366f1" });
-      setLocalProjects(prev => [...prev, created]);
+      setExtraProjects(prev => [...prev, created]);
       setFormData(prev => ({ ...prev, project: created.name }));
       setNewProjectName("");
       setShowNewProjectInput(false);
@@ -612,7 +615,7 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
                 <SelectTrigger><SelectValue placeholder="Select project..." /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">No Project</SelectItem>
-                  {(localProjects || []).map(p => <SelectItem key={p.id} value={p.name}>{p.name}</SelectItem>)}
+                  {allProjects.map(p => <SelectItem key={p.id} value={p.name}>{p.name}</SelectItem>)}
                   <SelectItem value="__new__" className="text-indigo-600 font-medium">
                     ＋ Add new project…
                   </SelectItem>
