@@ -109,6 +109,7 @@ export function FilterSidebar({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Projects</SelectItem>
+                <SelectItem value="__none__">No Project</SelectItem>
                 {(projects || []).map(project => (
                   <SelectItem key={project.id.toString()} value={project.name}>
                     {project.name}

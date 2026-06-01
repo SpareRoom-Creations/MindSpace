@@ -37,8 +37,12 @@ function filterCards(cards: Card[], filters: Filters): Card[] {
       return false;
     }
     
-    if (filters.project && filters.project !== "all" && card.project !== filters.project) {
-      return false;
+    if (filters.project && filters.project !== "all") {
+      if (filters.project === "__none__") {
+        if (card.project) return false;
+      } else if (card.project !== filters.project) {
+        return false;
+      }
     }
     
     if (filters.owner && filters.owner !== "all" && card.owner !== filters.owner) {
