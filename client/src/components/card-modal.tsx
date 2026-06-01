@@ -131,6 +131,9 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
 
   useEffect(() => {
     if (isOpen) {
+      setShowNewProjectInput(false);
+      setNewProjectName("");
+      setExtraProjects([]);
       if (card) {
         setStep("form");
         setCardType(card.cardType || "task");
@@ -257,10 +260,6 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
   };
 
   const handleProjectChange = (value: string) => {
-    if (value === "__new__") {
-      setShowNewProjectInput(true);
-      return;
-    }
     const updates: Record<string, string | number> = { project: value };
     if (value !== "none") {
       const p = projects.find(p => p.name === value);
@@ -612,33 +611,42 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
             {/* Common fields */}
             <div>
               <Label className="text-sm font-medium text-gray-700 mb-2">Project</Label>
-              <Select value={formData.project} onValueChange={handleProjectChange}>
-                <SelectTrigger><SelectValue placeholder="Select project..." /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">No Project</SelectItem>
-                  {allProjects.map(p => <SelectItem key={p.id} value={p.name}>{p.name}</SelectItem>)}
-                  <SelectItem value="__new__" className="text-indigo-600 font-medium">
-                    ＋ Add new project…
-                  </SelectItem>
-                </SelectContent>
-              </Select>
+              <div className="flex gap-2">
+                <Select value={formData.project} onValueChange={handleProjectChange}>
+                  <SelectTrigger className="flex-1"><SelectValue placeholder="Select project..." /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">No Project</SelectItem>
+                    {allProjects.map(p => <SelectItem key={p.id} value={p.name}>{p.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  title="Add new project"
+                  onClick={e => { e.preventDefault(); e.stopPropagation(); setShowNewProjectInput(v => !v); }}
+                  className="shrink-0 text-indigo-600"
+                >
+                  <Plus className="h-4 w-4" />
+                </Button>
+              </div>
               {showNewProjectInput && (
                 <div className="flex gap-2 mt-2">
                   <Input
                     autoFocus
-                    placeholder="Project name…"
+                    placeholder="New project name…"
                     value={newProjectName}
                     onChange={e => setNewProjectName(e.target.value)}
                     onKeyDown={e => {
                       if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); handleCreateNewProject(); }
                       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setShowNewProjectInput(false); setNewProjectName(""); }
                     }}
-                    className="h-8 text-sm"
+                    className="h-9 text-sm"
                   />
-                  <Button type="button" size="sm" onClick={e => { e.preventDefault(); e.stopPropagation(); handleCreateNewProject(); }} disabled={!newProjectName.trim() || createProject.isPending} className="h-8 px-3">
+                  <Button type="button" size="sm" onClick={e => { e.preventDefault(); e.stopPropagation(); handleCreateNewProject(); }} disabled={!newProjectName.trim() || createProject.isPending} className="h-9 px-3">
                     {createProject.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : "Add"}
                   </Button>
-                  <Button type="button" size="sm" variant="ghost" onClick={e => { e.preventDefault(); e.stopPropagation(); setShowNewProjectInput(false); setNewProjectName(""); }} className="h-8 px-2">
+                  <Button type="button" size="sm" variant="ghost" onClick={e => { e.preventDefault(); e.stopPropagation(); setShowNewProjectInput(false); setNewProjectName(""); }} className="h-9 px-2">
                     <X className="h-3 w-3" />
                   </Button>
                 </div>
