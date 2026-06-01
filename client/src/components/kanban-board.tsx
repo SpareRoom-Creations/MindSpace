@@ -167,7 +167,15 @@ export function KanbanBoard() {
       toast({ title: "Nothing to spark", description: "Your Backlog / Ideas list is empty." });
       return;
     }
-    const pick = pool[Math.floor(Math.random() * pool.length)];
+    // Avoid re-picking the card already showing when others are available
+    const candidates = sparkCard && pool.length > 1
+      ? pool.filter(c => c.id !== sparkCard.id)
+      : pool;
+    if (sparkCard && pool.length === 1) {
+      toast({ title: "That's your only spark", description: "Add more cards to Backlog / Ideas for variety." });
+      return;
+    }
+    const pick = candidates[Math.floor(Math.random() * candidates.length)];
     setSparkCard(pick);
   };
 
