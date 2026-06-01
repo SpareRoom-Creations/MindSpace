@@ -626,15 +626,15 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
                     value={newProjectName}
                     onChange={e => setNewProjectName(e.target.value)}
                     onKeyDown={e => {
-                      if (e.key === "Enter") { e.preventDefault(); handleCreateNewProject(); }
-                      if (e.key === "Escape") { setShowNewProjectInput(false); setNewProjectName(""); }
+                      if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); handleCreateNewProject(); }
+                      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setShowNewProjectInput(false); setNewProjectName(""); }
                     }}
                     className="h-8 text-sm"
                   />
-                  <Button size="sm" onClick={handleCreateNewProject} disabled={!newProjectName.trim() || createProject.isPending} className="h-8 px-3">
+                  <Button type="button" size="sm" onClick={e => { e.preventDefault(); e.stopPropagation(); handleCreateNewProject(); }} disabled={!newProjectName.trim() || createProject.isPending} className="h-8 px-3">
                     {createProject.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : "Add"}
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => { setShowNewProjectInput(false); setNewProjectName(""); }} className="h-8 px-2">
+                  <Button type="button" size="sm" variant="ghost" onClick={e => { e.preventDefault(); e.stopPropagation(); setShowNewProjectInput(false); setNewProjectName(""); }} className="h-8 px-2">
                     <X className="h-3 w-3" />
                   </Button>
                 </div>
