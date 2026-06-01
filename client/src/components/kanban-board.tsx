@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { DragDropContext, type DragResult } from "@/lib/dnd";
-import { Plus, Filter, Settings, Users, BarChart3, List, Columns, Archive } from "lucide-react";
+import { Plus, Filter, Settings, Users, BarChart3, List, Columns, Archive, Sparkles, Shuffle, X, ExternalLink } from "lucide-react";
 import mindspaceLogo from "@assets/4_1780269724494.png";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -80,6 +80,38 @@ function filterCards(cards: Card[], filters: Filters): Card[] {
   });
 }
 
+function vibeIsPlayable(url: string): boolean {
+  const l = (url || "").toLowerCase();
+  return ["youtube.com", "youtu.be", "vimeo.com", "spotify.com", "podcasts.apple.com", "overcast.fm", "pocketcasts.com", "anchor.fm"].some(d => l.includes(d));
+}
+
+interface Vibe {
+  id: string;
+  emoji: string;
+  label: string;
+  desc: string;
+  match: (c: Card) => boolean;
+}
+
+const VIBES: Vibe[] = [
+  {
+    id: "quick", emoji: "⚡", label: "10 minutes to kill", desc: "Quick reads & watches",
+    match: (c) => c.cardType === "bookmark" && ["< 5 mins", "5–15 mins", "Quick Watch"].includes(c.timeToConsume || ""),
+  },
+  {
+    id: "create", emoji: "🛠️", label: "I want to create / build", desc: "Your build & app projects",
+    match: (c) => !!c.project && /build|app/i.test(c.project),
+  },
+  {
+    id: "chill", emoji: "🎧", label: "Chill / passive mood", desc: "Audio & video to lean back with",
+    match: (c) => c.cardType === "bookmark" && (["Audio", "Video"].includes(c.timeToConsume || "") || ((c.autoTags as string[] | null) || []).some(t => /audio|video|podcast|watch|listen/i.test(t)) || vibeIsPlayable(c.linkUrl || "")),
+  },
+  {
+    id: "errands", emoji: "📦", label: "Sort out errands", desc: "Deliveries to unbox & check off",
+    match: (c) => c.cardType === "purchase" && ["out_for_delivery", "arrived"].includes(c.shippingStage || ""),
+  },
+];
+
 export function KanbanBoard() {
   const [viewMode, setViewMode] = useState<"board" | "checklist">("board");
   const [showCardModal, setShowCardModal] = useState(false);
@@ -90,6 +122,9 @@ export function KanbanBoard() {
   const [selectedCard, setSelectedCard] = useState<Card | null>(null);
   const [selectedColumnId, setSelectedColumnId] = useState<number | undefined>();
   const [newColumnTitle, setNewColumnTitle] = useState("");
+  const [vibe, setVibe] = useState<string | null>(null);
+  const [vibeOpen, setVibeOpen] = useState(false);
+  const [sparkCard, setSparkCard] = useState<Card | null>(null);
   const [filters, setFilters] = useState<Filters>({
     column: "all",
     project: "all",
@@ -108,6 +143,33 @@ export function KanbanBoard() {
     if (!kanbanData?.cards) return [];
     return filterCards(kanbanData.cards, filters);
   }, [kanbanData?.cards, filters]);
+
+  const highlightedIds = useMemo(() => {
+    if (!vibe || !kanbanData?.cards) return null;
+    const v = VIBES.find(x => x.id === vibe);
+    if (!v) return null;
+    return new Set(kanbanData.cards.filter(v.match).map(c => c.id));
+  }, [vibe, kanbanData?.cards]);
+
+  const activeVibe = VIBES.find(v => v.id === vibe) || null;
+  const vibeMatchCount = highlightedIds?.size ?? 0;
+
+  const handleFindSpark = () => {
+    const allCards = kanbanData?.cards || [];
+    const cols = kanbanData?.columns || [];
+    const backlog = cols.find(c => /backlog|idea/i.test(c.title));
+    if (!backlog) {
+      toast({ title: "No Backlog / Ideas list", description: "Create a Backlog or Ideas column to find a spark." });
+      return;
+    }
+    const pool = allCards.filter(c => c.columnId === backlog.id);
+    if (pool.length === 0) {
+      toast({ title: "Nothing to spark", description: "Your Backlog / Ideas list is empty." });
+      return;
+    }
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    setSparkCard(pick);
+  };
 
   const handleDragEnd = async (result: DragResult) => {
     const { destination, source, draggableId } = result;
@@ -320,6 +382,17 @@ export function KanbanBoard() {
                 <span className="hidden md:inline">Owners</span>
               </Button>
               
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleFindSpark}
+                className="flex items-center space-x-1.5 flex-shrink-0 h-8"
+                title="Find a Spark — pull a random idea from your backlog"
+              >
+                <Shuffle className="h-4 w-4" />
+                <span className="hidden md:inline">Spark</span>
+              </Button>
+
               <AICommandBar />
 
               <Button size="sm" className="flex-shrink-0 h-8" onClick={() => handleAddCard(columns[0]?.id || 1)}>
@@ -358,6 +431,7 @@ export function KanbanBoard() {
                     canDelete={columns.length > 1}
                     owners={owners}
                     projects={projects}
+                    highlightedIds={highlightedIds}
                   />
                 );
               })}
@@ -387,6 +461,107 @@ export function KanbanBoard() {
           />
         </main>
       )}
+
+      {/* Vibe Check floating control (board view only) */}
+      {viewMode === "board" && (
+        <div className="fixed bottom-6 right-6 z-40 flex flex-col items-end gap-3">
+          {vibeOpen && (
+            <div className="w-72 bg-white rounded-2xl shadow-2xl border border-gray-200 p-4">
+              <div className="flex items-center justify-between mb-1">
+                <h3 className="font-semibold text-gray-900 text-sm flex items-center gap-1.5">
+                  <Sparkles className="h-4 w-4 text-purple-500" />Vibe Check
+                </h3>
+                <button onClick={() => setVibeOpen(false)} className="text-gray-400 hover:text-gray-600">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <p className="text-xs text-gray-500 mb-3">How are you feeling? I'll surface the cards that match and dim the rest.</p>
+              <div className="space-y-1.5">
+                {VIBES.map(v => (
+                  <button
+                    key={v.id}
+                    onClick={() => { setVibe(v.id); setVibeOpen(false); }}
+                    className={`w-full text-left flex items-start gap-2.5 p-2.5 rounded-xl border transition-all ${vibe === v.id ? "border-purple-400 bg-purple-50" : "border-gray-100 hover:border-purple-200 hover:bg-purple-50/50"}`}
+                  >
+                    <span className="text-lg leading-none mt-0.5">{v.emoji}</span>
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium text-gray-800">{v.label}</span>
+                      <span className="block text-xs text-gray-400">{v.desc}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {activeVibe ? (
+            <div className="flex items-center gap-1 bg-white rounded-full shadow-lg border border-purple-200 p-1.5">
+              <button onClick={() => setVibeOpen(o => !o)} className="flex items-center gap-2 pl-2 pr-1 py-0.5">
+                <span className="text-sm">{activeVibe.emoji}</span>
+                <span className="text-xs font-medium text-gray-700">{vibeMatchCount} match{vibeMatchCount === 1 ? "" : "es"}</span>
+              </button>
+              <button
+                onClick={() => { setVibe(null); setVibeOpen(false); }}
+                className="rounded-full bg-gray-100 hover:bg-gray-200 p-1 text-gray-500"
+                title="Clear Vibe Check"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ) : (
+            <Button
+              onClick={() => setVibeOpen(o => !o)}
+              className="rounded-full h-12 px-5 shadow-lg bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white"
+            >
+              <Sparkles className="h-4 w-4 mr-2" />Vibe Check
+            </Button>
+          )}
+        </div>
+      )}
+
+      {/* Find a Spark dialog */}
+      <Dialog open={!!sparkCard} onOpenChange={(o) => { if (!o) setSparkCard(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Sparkles className="h-5 w-5 text-purple-500" />Your Spark
+            </DialogTitle>
+          </DialogHeader>
+          {sparkCard && (
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-purple-100 bg-gradient-to-br from-purple-50 to-indigo-50 p-5">
+                {sparkCard.project && (
+                  <span className="inline-block text-xs font-medium text-purple-600 bg-white/70 rounded-full px-2 py-0.5 mb-2">
+                    {sparkCard.project}
+                  </span>
+                )}
+                <h3 className="text-lg font-semibold text-gray-900 mb-1">{sparkCard.title || "Untitled"}</h3>
+                {sparkCard.description && (
+                  <p className="text-sm text-gray-600 whitespace-pre-wrap line-clamp-5">{sparkCard.description}</p>
+                )}
+                {sparkCard.linkUrl && (
+                  <a
+                    href={sparkCard.linkUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-sm text-purple-600 hover:underline mt-2"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />Open link
+                  </a>
+                )}
+              </div>
+              <div className="flex gap-2">
+                <Button variant="outline" className="flex-1" onClick={handleFindSpark}>
+                  <Shuffle className="h-4 w-4 mr-2" />Spark again
+                </Button>
+                <Button className="flex-1" onClick={() => { const c = sparkCard; setSparkCard(null); if (c) handleEditCard(c); }}>
+                  Open card
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Card Modal */}
       <CardModal

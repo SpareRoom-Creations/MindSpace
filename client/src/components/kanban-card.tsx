@@ -12,6 +12,7 @@ interface KanbanCardProps {
   isDragging?: boolean;
   owners?: Owner[];
   projects?: Project[];
+  highlightedIds?: Set<number> | null;
 }
 
 function getInitials(name: string): string {
@@ -86,7 +87,9 @@ function renderInline(text: string) {
   });
 }
 
-export function KanbanCard({ card, onEdit, isDragging, owners = [], projects = [] }: KanbanCardProps) {
+export function KanbanCard({ card, onEdit, isDragging, owners = [], projects = [], highlightedIds = null }: KanbanCardProps) {
+  const vibeActive = !!highlightedIds;
+  const isVibeMatch = highlightedIds?.has(card.id) ?? false;
   const dueDate = card.dueDate ? new Date(card.dueDate) : null;
   const isOverdue = dueDate && dueDate < new Date();
   const priority = priorityConfig[card.priority || "medium"];
@@ -130,7 +133,7 @@ export function KanbanCard({ card, onEdit, isDragging, owners = [], projects = [
 
   return (
     <Card
-      className={`overflow-hidden hover:shadow-md transition-shadow cursor-move group ${isDragging ? "opacity-50 rotate-2 scale-105 shadow-xl" : ""} ${isPinned ? "ring-2 ring-orange-300 ring-offset-1" : ""}`}
+      className={`overflow-hidden hover:shadow-md transition-all cursor-move group ${isDragging ? "opacity-50 rotate-2 scale-105 shadow-xl" : ""} ${isPinned && !vibeActive ? "ring-2 ring-orange-300 ring-offset-1" : ""} ${vibeActive && isVibeMatch ? "ring-2 ring-purple-500 ring-offset-2 shadow-lg scale-[1.02]" : ""} ${vibeActive && !isVibeMatch ? "opacity-30 grayscale" : ""}`}
       onDoubleClick={() => onEdit(card)}
     >
       {/* Visual/mood-board: full-width cover */}
@@ -141,7 +144,14 @@ export function KanbanCard({ card, onEdit, isDragging, owners = [], projects = [
           </div>
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
           <div className="absolute bottom-0 left-0 right-0 p-3">
-            <h3 className="font-semibold text-white text-sm line-clamp-2">{card.title}</h3>
+            {cardType === "bookmark" && linkUrl ? (
+              <a href={linkUrl} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} title="Open link in new tab"
+                className="font-semibold text-white text-sm line-clamp-2 hover:underline cursor-pointer">
+                {card.title || linkUrl}
+              </a>
+            ) : (
+              <h3 className="font-semibold text-white text-sm line-clamp-2">{card.title}</h3>
+            )}
           </div>
           <Button variant="ghost" size="sm" className="absolute top-2 right-2 p-1 opacity-0 group-hover:opacity-100 bg-black/30 hover:bg-black/50 rounded-md"
             onClick={e => { e.stopPropagation(); onEdit(card); }}>
@@ -184,7 +194,14 @@ export function KanbanCard({ card, onEdit, isDragging, owners = [], projects = [
             <div className="flex items-start gap-1.5 min-w-0">
               {isPinned && <Pin className="h-3 w-3 mt-0.5 flex-shrink-0 text-orange-400 fill-orange-400" />}
               <TypeIcon className={`h-3.5 w-3.5 mt-0.5 flex-shrink-0 ${TypeInfo.color}`} />
-              <h3 className="font-medium text-gray-900 text-sm line-clamp-2">{card.title || <span className="text-gray-400 italic">Untitled note</span>}</h3>
+              {cardType === "bookmark" && linkUrl ? (
+                <a href={linkUrl} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} title="Open link in new tab"
+                  className="font-medium text-gray-900 text-sm line-clamp-2 hover:text-purple-600 hover:underline cursor-pointer">
+                  {card.title || linkUrl}
+                </a>
+              ) : (
+                <h3 className="font-medium text-gray-900 text-sm line-clamp-2">{card.title || <span className="text-gray-400 italic">Untitled note</span>}</h3>
+              )}
             </div>
             <Button variant="ghost" size="sm" className="p-1 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
               onClick={e => { e.stopPropagation(); onEdit(card); }}>

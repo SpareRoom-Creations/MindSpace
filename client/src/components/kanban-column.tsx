@@ -25,6 +25,7 @@ interface KanbanColumnProps {
   canDelete: boolean;
   owners: Owner[];
   projects: Project[];
+  highlightedIds?: Set<number> | null;
 }
 
 const columnCaptions: Record<string, string> = {
@@ -70,6 +71,7 @@ export function KanbanColumn({
   canDelete,
   owners,
   projects,
+  highlightedIds = null,
 }: KanbanColumnProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [title, setTitle] = useState(column.title);
@@ -237,6 +239,7 @@ export function KanbanColumn({
                       isDragging={snapshot.isDragging}
                       owners={owners}
                       projects={projects}
+                      highlightedIds={highlightedIds}
                     />
                   </div>
                 )}
