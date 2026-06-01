@@ -1,1 +1,2 @@
 - [Radix Select new item](radix-select-new-item.md) — selecting a just-added Select option leaves trigger blank; add item first, set value next render via ref+effect; keep "Add new…" outside the Select.
+- [Responsive breakpoints vs preview widths](responsive-breakpoints.md) — collapse toolbars below 2xl; preview pane ~1056px, screenshot tool ~1280px, so lg/xl clip primary CTAs.

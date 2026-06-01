@@ -153,7 +153,7 @@ export function KanbanColumn({
   };
 
   return (
-    <div className="flex-shrink-0 w-80 bg-white rounded-xl shadow-sm border border-gray-200">
+    <div className="flex-shrink-0 w-[85vw] sm:w-80 bg-white rounded-xl shadow-sm border border-gray-200">
       <div className="p-4 border-b border-gray-200">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-2">

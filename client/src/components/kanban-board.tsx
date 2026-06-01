@@ -1,6 +1,12 @@
 import { useState, useMemo } from "react";
 import { DragDropContext, type DragResult } from "@/lib/dnd";
-import { Plus, Filter, Settings, Users, BarChart3, List, Columns, Archive, Sparkles, Shuffle, X, ExternalLink } from "lucide-react";
+import { Plus, Filter, Settings, Users, BarChart3, List, Columns, Archive, Sparkles, Shuffle, X, ExternalLink, MoreHorizontal } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import mindspaceLogo from "@assets/4_1780269724494.png";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -345,68 +351,106 @@ export function KanbanBoard() {
                 </Button>
               </div>
 
-              <Link href="/analytics">
+              {/* Secondary actions — inline on wide screens */}
+              <div className="hidden 2xl:flex items-center space-x-1.5">
+                <Link href="/analytics">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="flex items-center space-x-1.5 flex-shrink-0 h-8"
+                  >
+                    <BarChart3 className="h-4 w-4" />
+                    <span>Analytics</span>
+                  </Button>
+                </Link>
+
+                <Link href="/archive">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="flex items-center space-x-1.5 flex-shrink-0 h-8"
+                  >
+                    <Archive className="h-4 w-4" />
+                    <span>Archive</span>
+                  </Button>
+                </Link>
+
                 <Button
                   variant="outline"
                   size="sm"
+                  onClick={() => setShowFilterSidebar(true)}
                   className="flex items-center space-x-1.5 flex-shrink-0 h-8"
                 >
-                  <BarChart3 className="h-4 w-4" />
-                  <span className="hidden md:inline">Analytics</span>
+                  <Filter className="h-4 w-4" />
+                  <span>Filters</span>
                 </Button>
-              </Link>
-              
-              <Link href="/archive">
+
                 <Button
                   variant="outline"
                   size="sm"
+                  onClick={() => setShowProjectsManager(true)}
                   className="flex items-center space-x-1.5 flex-shrink-0 h-8"
                 >
-                  <Archive className="h-4 w-4" />
-                  <span className="hidden md:inline">Archive</span>
+                  <Settings className="h-4 w-4" />
+                  <span>Projects</span>
                 </Button>
-              </Link>
-              
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setShowFilterSidebar(true)}
-                className="flex items-center space-x-1.5 flex-shrink-0 h-8"
-              >
-                <Filter className="h-4 w-4" />
-                <span className="hidden md:inline">Filters</span>
-              </Button>
-              
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setShowProjectsManager(true)}
-                className="flex items-center space-x-1.5 flex-shrink-0 h-8"
-              >
-                <Settings className="h-4 w-4" />
-                <span className="hidden md:inline">Projects</span>
-              </Button>
-              
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setShowOwnersManager(true)}
-                className="flex items-center space-x-1.5 flex-shrink-0 h-8"
-              >
-                <Users className="h-4 w-4" />
-                <span className="hidden md:inline">Owners</span>
-              </Button>
-              
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleFindSpark}
-                className="flex items-center space-x-1.5 flex-shrink-0 h-8"
-                title="Find a Spark — pull a random idea from your backlog"
-              >
-                <Shuffle className="h-4 w-4" />
-                <span className="hidden md:inline">Spark</span>
-              </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowOwnersManager(true)}
+                  className="flex items-center space-x-1.5 flex-shrink-0 h-8"
+                >
+                  <Users className="h-4 w-4" />
+                  <span>Owners</span>
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleFindSpark}
+                  className="flex items-center space-x-1.5 flex-shrink-0 h-8"
+                  title="Find a Spark — pull a random idea from your backlog"
+                >
+                  <Shuffle className="h-4 w-4" />
+                  <span>Spark</span>
+                </Button>
+              </div>
+
+              {/* Secondary actions — collapsed menu on narrow screens */}
+              <div className="2xl:hidden flex-shrink-0">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="sm" className="h-8 px-2 flex-shrink-0" title="More actions">
+                      <MoreHorizontal className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem asChild>
+                      <Link href="/analytics">
+                        <BarChart3 className="h-4 w-4 mr-2" />Analytics
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link href="/archive">
+                        <Archive className="h-4 w-4 mr-2" />Archive
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setShowFilterSidebar(true)}>
+                      <Filter className="h-4 w-4 mr-2" />Filters
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setShowProjectsManager(true)}>
+                      <Settings className="h-4 w-4 mr-2" />Projects
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setShowOwnersManager(true)}>
+                      <Users className="h-4 w-4 mr-2" />Owners
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={handleFindSpark}>
+                      <Shuffle className="h-4 w-4 mr-2" />Find a Spark
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
 
               <AICommandBar />
 
@@ -423,7 +467,7 @@ export function KanbanBoard() {
       {viewMode === "board" ? (
         <main className="h-[calc(100vh-4rem)] overflow-hidden px-4 sm:px-6 lg:px-8 py-6">
           <DragDropContext onDragEnd={handleDragEnd}>
-            <div className="flex space-x-6 overflow-x-auto h-full pb-4 scroll-smooth kanban-scroll">
+            <div className="flex space-x-4 sm:space-x-6 overflow-x-auto h-full pb-4 scroll-smooth kanban-scroll">
               {columns.map((column) => {
                 const columnCards = cards
                   .filter(card => card.columnId === column.id)
@@ -452,7 +496,7 @@ export function KanbanBoard() {
               })}
               
               {/* Add Column Button */}
-              <div className="flex-shrink-0 w-80">
+              <div className="flex-shrink-0 w-[85vw] sm:w-80">
                 <Button
                   variant="outline"
                   className="w-full h-20 border-2 border-dashed border-gray-300 rounded-xl text-gray-500 hover:border-gray-400 hover:text-gray-600 hover:bg-gray-50 transition-all"
