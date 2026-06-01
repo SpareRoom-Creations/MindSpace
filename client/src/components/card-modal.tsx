@@ -122,6 +122,7 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
   const [newProjectName, setNewProjectName] = useState("");
   const [showNewProjectInput, setShowNewProjectInput] = useState(false);
   const [extraProjects, setExtraProjects] = useState<typeof projects>([]);
+  const pendingProjectName = useRef<string | null>(null);
   const isEditing = !!card;
 
   const allProjects = [
@@ -130,10 +131,20 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
   ];
 
   useEffect(() => {
+    if (pendingProjectName.current && allProjects.some(p => p.name === pendingProjectName.current)) {
+      const name = pendingProjectName.current;
+      pendingProjectName.current = null;
+      setFormData(prev => ({ ...prev, project: name }));
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [extraProjects, projects]);
+
+  useEffect(() => {
     if (isOpen) {
       setShowNewProjectInput(false);
       setNewProjectName("");
       setExtraProjects([]);
+      pendingProjectName.current = null;
       if (card) {
         setStep("form");
         setCardType(card.cardType || "task");
@@ -273,8 +284,8 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
     if (!name) return;
     try {
       const created = await createProject.mutateAsync({ name, color: "#6366f1" });
+      pendingProjectName.current = created.name;
       setExtraProjects(prev => [...prev, created]);
-      setFormData(prev => ({ ...prev, project: created.name }));
       setNewProjectName("");
       setShowNewProjectInput(false);
     } catch {
