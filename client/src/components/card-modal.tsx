@@ -168,7 +168,8 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
         setChecklist([]); setAutoTags([]); setLinkPreview(null); setNewChecklistItem("");
       }
     }
-  }, [card, defaultColumnId, columns, owners, isOpen]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, card]);
 
   const fetchLinkPreview = async (url: string) => {
     if (!url || !url.startsWith("http")) { setLinkPreview(null); setAutoTags([]); return; }
