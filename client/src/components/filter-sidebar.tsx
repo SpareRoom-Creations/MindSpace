@@ -22,6 +22,7 @@ interface FilterSidebarProps {
     project: string;
     owner: string;
     dueDate: string;
+    cardType: string;
   };
   onFiltersChange: (filters: any) => void;
 }
@@ -31,6 +32,16 @@ const dueDateOptions = [
   { value: "this-week", label: "This Week" },
   { value: "next-week", label: "Next Week" },
   { value: "this-month", label: "This Month" }
+];
+
+const cardTypeOptions = [
+  { value: "task", label: "Task" },
+  { value: "idea", label: "Idea" },
+  { value: "purchase", label: "Purchase" },
+  { value: "bookmark", label: "Bookmark" },
+  { value: "note", label: "Note / Scratchpad" },
+  { value: "gift", label: "Gift / Occasion" },
+  { value: "habit", label: "Habit / Routine" }
 ];
 
 export function FilterSidebar({ 
@@ -54,7 +65,8 @@ export function FilterSidebar({
       column: "all",
       project: "all",
       owner: "all",
-      dueDate: "all"
+      dueDate: "all",
+      cardType: "all"
     };
     setLocalFilters(emptyFilters);
     onFiltersChange(emptyFilters);
@@ -97,6 +109,27 @@ export function FilterSidebar({
             </Select>
           </div>
           
+          {/* Filter by Card Type */}
+          <div>
+            <Label className="text-sm font-medium text-gray-700 mb-2">Card Type</Label>
+            <Select 
+              value={localFilters.cardType} 
+              onValueChange={(value) => setLocalFilters(prev => ({ ...prev, cardType: value }))}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="All Types" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Types</SelectItem>
+                {cardTypeOptions.map(option => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
           {/* Filter by Project */}
           <div>
             <Label className="text-sm font-medium text-gray-700 mb-2">Project</Label>

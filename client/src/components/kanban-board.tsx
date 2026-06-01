@@ -29,11 +29,16 @@ interface Filters {
   project: string;
   owner: string;
   dueDate: string;
+  cardType: string;
 }
 
 function filterCards(cards: Card[], filters: Filters): Card[] {
   return cards.filter(card => {
     if (filters.column && filters.column !== "all" && card.columnId.toString() !== filters.column) {
+      return false;
+    }
+
+    if (filters.cardType && filters.cardType !== "all" && (card.cardType || "task") !== filters.cardType) {
       return false;
     }
     
@@ -129,7 +134,8 @@ export function KanbanBoard() {
     column: "all",
     project: "all",
     owner: "all",
-    dueDate: "all"
+    dueDate: "all",
+    cardType: "all"
   });
 
   const { data: kanbanData, isLoading } = useKanbanData();
