@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { Calendar, Edit3, Link, ShoppingBag, Lightbulb, ClipboardList, CheckSquare, Package, Truck, MapPin, Home, Bookmark, Play, Clock, Quote, Gift, Pin, StickyNote, Repeat, Flame, Check } from "lucide-react";
+import { Calendar, Edit3, Link, ShoppingBag, Lightbulb, ClipboardList, CheckSquare, Package, Truck, MapPin, Home, Bookmark, Play, Clock, Quote, Gift, Pin, StickyNote, Repeat, Flame, Check, Heart } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -31,6 +31,7 @@ const priorityConfig: Record<string, { label: string; color: string; dot: string
 };
 
 const SHIPPING_STAGES: { value: ShippingStage; label: string; icon: typeof Package }[] = [
+  { value: "wishlist",         label: "Wishlist",         icon: Heart },
   { value: "ordered",          label: "Ordered",          icon: Package },
   { value: "shipped",          label: "Shipped",          icon: Truck },
   { value: "out_for_delivery", label: "Out for Delivery", icon: MapPin },

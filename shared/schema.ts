@@ -38,7 +38,7 @@ export type LinkPreview = {
   url?: string;
 };
 
-export type ShippingStage = "ordered" | "shipped" | "out_for_delivery" | "arrived";
+export type ShippingStage = "wishlist" | "ordered" | "shipped" | "out_for_delivery" | "arrived";
 
 export const cards = pgTable("cards", {
   id: serial("id").primaryKey(),

@@ -43,6 +43,7 @@ const PRIORITY_OPTIONS = [
 ];
 
 const SHIPPING_STAGES: { value: ShippingStage; label: string }[] = [
+  { value: "wishlist", label: "Wishlist" },
   { value: "ordered", label: "Ordered" },
   { value: "shipped", label: "Shipped" },
   { value: "out_for_delivery", label: "Out for Delivery" },
