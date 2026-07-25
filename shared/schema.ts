@@ -78,6 +78,13 @@ export const cards = pgTable("cards", {
   budgetEstimated: text("budget_estimated"),
   budgetActual: text("budget_actual"),
   giftStatus: text("gift_status"),
+  // Recurrence (task cards + reminder cards)
+  recurrence: text("recurrence"), // daily | weekly | fortnightly | monthly | yearly
+  // Reminder notification time (ISO datetime) + tracking so we notify once
+  reminderAt: text("reminder_at"),
+  reminderNotifiedAt: text("reminder_notified_at"),
+  // Reminder type: original event date (e.g. birth date) for age/countdown
+  eventDate: text("event_date"),
   // Habit type
   habitFrequency: text("habit_frequency"),
   habitStreak: integer("habit_streak").default(0),

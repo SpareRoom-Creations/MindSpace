@@ -18,6 +18,7 @@ import {
   type KanbanData,
   type MoveCardRequest
 } from "@shared/schema";
+import { computeNextOccurrence, parseLocalDate } from "@shared/dates";
 import { db } from "./db";
 import { eq, desc, max, isNull, isNotNull, and } from "drizzle-orm";
 
@@ -210,6 +211,46 @@ export class DatabaseStorage implements IStorage {
 
     const card = cardToMove[0];
     const oldColumnId = card.columnId;
+
+    // Recurring task: moving into the last ("Done") column spawns the next occurrence
+    const allColumns = await this.getColumns();
+    const lastColumnId = allColumns[allColumns.length - 1]?.id;
+    if (
+      card.recurrence &&
+      card.cardType === "task" &&
+      request.targetColumnId === lastColumnId &&
+      oldColumnId !== lastColumnId
+    ) {
+      const nextDue = computeNextOccurrence(card.dueDate, card.recurrence);
+      const nextReminder = card.reminderAt
+        ? computeNextOccurrence(card.reminderAt, card.recurrence)
+        : null;
+      // Idempotency guard: skip if the successor already exists (e.g. card
+      // was dragged out of Done and back, or the move request was retried)
+      const existing = await db
+        .select({ id: cards.id })
+        .from(cards)
+        .where(and(
+          eq(cards.title, card.title),
+          eq(cards.cardType, "task"),
+          isNull(cards.archivedAt),
+          nextDue ? eq(cards.dueDate, nextDue) : isNull(cards.dueDate),
+        ))
+        .limit(1);
+      if (existing.length === 0) {
+        const { id: _id, ...rest } = card;
+        await this.createCard({
+          ...rest,
+          columnId: oldColumnId,
+          dueDate: nextDue,
+          reminderAt: nextReminder,
+          reminderNotifiedAt: null,
+          checklistItems: Array.isArray(card.checklistItems)
+            ? (card.checklistItems as any[]).map(i => ({ ...i, checked: false }))
+            : card.checklistItems,
+        } as any);
+      }
+    }
 
     await db
       .update(cards)
@@ -405,8 +446,47 @@ export class DatabaseStorage implements IStorage {
     await db.delete(owners).where(eq(owners.id, id));
   }
 
+  // Reminder cards (birthdays, anniversaries) roll forward automatically once their date passes.
+  async rolloverRecurringReminders(): Promise<void> {
+    const reminderCards = await db
+      .select()
+      .from(cards)
+      .where(and(eq(cards.cardType, "reminder"), isNull(cards.archivedAt)));
+
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+
+    for (const card of reminderCards) {
+      if (!card.recurrence || !card.dueDate) continue;
+      let due = parseLocalDate(card.dueDate);
+      if (isNaN(due.getTime()) || due >= todayStart) continue;
+      // advance until in the future (handles cards not viewed for a while),
+      // stepping the reminder time in lockstep with the due date
+      let nextDueStr: string = card.dueDate;
+      let nextReminderStr: string | null = card.reminderAt;
+      let guard = 0;
+      while (due < todayStart && guard < 400) {
+        const advanced = computeNextOccurrence(nextDueStr, card.recurrence);
+        if (!advanced || advanced === nextDueStr) break;
+        nextDueStr = advanced;
+        if (nextReminderStr) {
+          nextReminderStr = computeNextOccurrence(nextReminderStr, card.recurrence);
+        }
+        due = parseLocalDate(nextDueStr);
+        guard++;
+      }
+      if (nextDueStr !== card.dueDate) {
+        await db
+          .update(cards)
+          .set({ dueDate: nextDueStr, reminderAt: nextReminderStr, reminderNotifiedAt: null })
+          .where(eq(cards.id, card.id));
+      }
+    }
+  }
+
   async getKanbanData(): Promise<KanbanData> {
     await this.autoArchiveOldDoneCards();
+    await this.rolloverRecurringReminders();
 
     const [columnsData, cardsData, projectsData, ownersData] = await Promise.all([
       this.getColumns(),

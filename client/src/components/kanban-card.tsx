@@ -1,5 +1,7 @@
 import { format } from "date-fns";
-import { Calendar, Edit3, Link, ShoppingBag, Lightbulb, ClipboardList, CheckSquare, Package, Truck, MapPin, Home, Bookmark, Play, Clock, Quote, Gift, Pin, StickyNote, Repeat, Flame, Check, Heart } from "lucide-react";
+import { Calendar, Edit3, Link, ShoppingBag, Lightbulb, ClipboardList, CheckSquare, Package, Truck, MapPin, Home, Bookmark, Play, Clock, Quote, Gift, Pin, StickyNote, Repeat, Flame, Check, Heart, CalendarHeart, Bell } from "lucide-react";
+import { differenceInCalendarDays } from "date-fns";
+import { parseLocalDate } from "@shared/dates";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -52,6 +54,7 @@ const typeIconMap: Record<string, { icon: typeof ClipboardList; color: string }>
   note:     { icon: StickyNote,    color: "text-orange-400" },
   gift:     { icon: Gift,          color: "text-pink-500" },
   habit:    { icon: Repeat,        color: "text-teal-500" },
+  reminder: { icon: CalendarHeart, color: "text-rose-500" },
 };
 
 function isVisualUrl(url: string): boolean {
@@ -91,8 +94,10 @@ function renderInline(text: string) {
 export function KanbanCard({ card, onEdit, isDragging, owners = [], projects = [], highlightedIds = null }: KanbanCardProps) {
   const vibeActive = !!highlightedIds;
   const isVibeMatch = highlightedIds?.has(card.id) ?? false;
-  const dueDate = card.dueDate ? new Date(card.dueDate) : null;
-  const isOverdue = dueDate && dueDate < new Date();
+  const dueDate = card.dueDate ? parseLocalDate(card.dueDate) : null;
+  const daysUntilDue = dueDate ? differenceInCalendarDays(dueDate, new Date()) : null;
+  const isDueToday = daysUntilDue === 0;
+  const isOverdue = daysUntilDue !== null && daysUntilDue < 0;
   const priority = priorityConfig[card.priority || "medium"];
   const cardType = card.cardType || "task";
   const TypeInfo = typeIconMap[cardType] || typeIconMap.task;
@@ -294,6 +299,34 @@ export function KanbanCard({ card, onEdit, isDragging, owners = [], projects = [
           </div>
         )}
 
+        {/* REMINDER: countdown, occasion, age */}
+        {cardType === "reminder" && (
+          <div className="space-y-1.5 mb-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {card.recipient && <span className="flex items-center gap-1 text-xs bg-rose-50 text-rose-700 border border-rose-100 rounded-full px-2 py-0.5">👤 {card.recipient}</span>}
+              {card.occasion && <span className="text-xs bg-rose-50 text-rose-600 border border-rose-100 rounded-full px-2 py-0.5">{card.occasion}</span>}
+              {card.recurrence === "yearly" && <Repeat className="h-3 w-3 text-rose-300" />}
+            </div>
+            {dueDate && daysUntilDue !== null && (
+              <div className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 border ${isDueToday ? "bg-rose-100 border-rose-200" : "bg-rose-50 border-rose-100"}`}>
+                <CalendarHeart className="h-3.5 w-3.5 text-rose-500 flex-shrink-0" />
+                <span className={`text-xs font-semibold ${isDueToday ? "text-rose-700" : "text-rose-600"}`}>
+                  {isDueToday ? "Today! 🎉" : daysUntilDue === 1 ? "Tomorrow" : daysUntilDue > 0 ? `In ${daysUntilDue} days` : `${-daysUntilDue} days ago`}
+                </span>
+                <span className="text-xs text-rose-400 ml-auto">{format(dueDate, "MMM d")}</span>
+              </div>
+            )}
+            {(() => {
+              if (!card.eventDate || !dueDate) return null;
+              const orig = parseLocalDate(card.eventDate);
+              if (isNaN(orig.getTime())) return null;
+              const years = dueDate.getFullYear() - orig.getFullYear();
+              if (years <= 0 || card.recurrence !== "yearly") return null;
+              return <p className="text-xs text-gray-400">Turning {years}{card.occasion === "Anniversary" ? " years" : ""}</p>;
+            })()}
+          </div>
+        )}
+
         {/* BOOKMARK: auto-tags + time */}
         {cardType === "bookmark" && (autoTags.length > 0 || card.timeToConsume) && (
           <div className="flex flex-wrap gap-1 mb-2">
@@ -365,11 +398,15 @@ export function KanbanCard({ card, onEdit, isDragging, owners = [], projects = [
 
         {/* Footer */}
         <div className="flex items-center justify-between text-xs">
-          {dueDate && (
-            <div className={`flex items-center space-x-1 ${isOverdue ? "text-red-600" : "text-amber-600"}`}>
+          {dueDate && cardType !== "reminder" && (
+            <div className={`flex items-center space-x-1 ${isOverdue ? "text-red-600 font-semibold" : isDueToday ? "text-rose-600 font-semibold" : "text-amber-600"}`}>
               <Calendar className="h-3 w-3" />
-              <span>{format(dueDate, "MMM dd")}</span>
+              <span>{isOverdue ? `Overdue · ${format(dueDate, "MMM dd")}` : isDueToday ? "Due today" : format(dueDate, "MMM dd")}</span>
+              {cardType === "task" && card.recurrence && <Repeat className="h-3 w-3 text-gray-400 ml-0.5" />}
             </div>
+          )}
+          {card.reminderAt && (
+            <Bell className="h-3 w-3 text-violet-400 ml-1" />
           )}
           {card.price && cardType === "purchase" && !dueDate && <span className="text-gray-500 font-medium">{card.price}</span>}
           {card.owner && (

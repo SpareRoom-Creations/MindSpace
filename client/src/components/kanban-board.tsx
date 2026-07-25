@@ -20,6 +20,7 @@ import { FilterSidebar } from "./filter-sidebar";
 import { ProjectsManager } from "./projects-manager";
 import { OwnersManager } from "./owners-manager";
 import { AICommandBar } from "./ai-command-bar";
+import { ReminderBell } from "./reminder-bell";
 import { 
   useKanbanData, 
   useCreateColumn, 
@@ -452,6 +453,7 @@ export function KanbanBoard() {
                 </DropdownMenu>
               </div>
 
+              <ReminderBell onOpenCard={handleEditCard} />
               <AICommandBar />
 
               <Button size="sm" className="flex-shrink-0 h-8" onClick={() => handleAddCard(columns[0]?.id || 1)}>

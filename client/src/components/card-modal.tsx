@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from "react";
-import { X, Trash2, Archive, Plus, CheckSquare, Link, ShoppingBag, Lightbulb, ClipboardList, Loader2, Check, Bookmark, Quote, Clock, Gift, Pin, StickyNote, RefreshCw, Repeat, ArrowRight } from "lucide-react";
+import { X, Trash2, Archive, Plus, CheckSquare, Link, ShoppingBag, Lightbulb, ClipboardList, Loader2, Check, Bookmark, Quote, Clock, Gift, Pin, StickyNote, RefreshCw, Repeat, ArrowRight, Bell, CalendarHeart } from "lucide-react";
+import { NLDateInput } from "@/components/ui/nl-date-input";
+import { parseLocalDate, formatDateOnly } from "@shared/dates";
 import {
   Dialog,
   DialogContent,
@@ -72,7 +74,30 @@ const CARD_TYPES = [
   { value: "purchase", label: "Purchase",       description: "Track orders with vendor, price, and a 4-stage shipping progress bar",       icon: ShoppingBag,   color: "bg-emerald-50 border-emerald-200 text-emerald-700", selectedColor: "bg-emerald-600 text-white border-emerald-600" },
   { value: "habit",    label: "Habit / Routine", description: "Track recurring habits with streak counter and one-click check-in",         icon: Repeat,        color: "bg-teal-50 border-teal-200 text-teal-700",        selectedColor: "bg-teal-600 text-white border-teal-600" },
   { value: "gift",     label: "Gift / Occasion", description: "Track gift ideas with recipient, budget & status",                         icon: Gift,          color: "bg-pink-50 border-pink-200 text-pink-700",        selectedColor: "bg-pink-600 text-white border-pink-600" },
+  { value: "reminder", label: "Reminder",        description: "Birthdays, anniversaries & significant dates — repeats every year",        icon: CalendarHeart, color: "bg-rose-50 border-rose-200 text-rose-700",        selectedColor: "bg-rose-600 text-white border-rose-600" },
 ];
+
+const RECURRENCE_OPTIONS = [
+  { value: "none",        label: "Doesn't repeat" },
+  { value: "daily",       label: "Daily" },
+  { value: "weekly",      label: "Weekly" },
+  { value: "fortnightly", label: "Fortnightly" },
+  { value: "monthly",     label: "Monthly" },
+  { value: "yearly",      label: "Yearly" },
+];
+
+const REMINDER_OCCASIONS = ["Birthday", "Anniversary", "Renewal", "Other"];
+
+// Next upcoming occurrence of an annual date (e.g. birthday from a birth date)
+function nextAnnualOccurrence(eventDate: string): string {
+  const d = parseLocalDate(eventDate);
+  if (isNaN(d.getTime())) return eventDate;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const next = new Date(d);
+  next.setFullYear(today.getFullYear());
+  if (next < today) next.setFullYear(today.getFullYear() + 1);
+  return formatDateOnly(next);
+}
 
 const TYPE_PROJECT_HINTS: Record<string, string[]> = {
   purchase: ["shopping", "shop", "buy", "order", "purchase"],
@@ -105,6 +130,7 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
     isPinned: "false",
     recipient: "", occasion: "", budgetEstimated: "", budgetActual: "", giftStatus: "idea",
     habitFrequency: "daily", habitStreak: 0, habitLastChecked: "",
+    recurrence: "none", reminderAt: "", eventDate: "",
   });
   const [checklist, setChecklist] = useState<ChecklistItem[]>([]);
   const [newChecklistItem, setNewChecklistItem] = useState("");
@@ -163,6 +189,9 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
           habitFrequency: card.habitFrequency || "daily",
           habitStreak: card.habitStreak || 0,
           habitLastChecked: card.habitLastChecked || "",
+          recurrence: card.recurrence || "none",
+          reminderAt: card.reminderAt || "",
+          eventDate: card.eventDate || "",
         });
         setChecklist((card.checklistItems as ChecklistItem[]) || []);
         setAutoTags((card.autoTags as string[]) || []);
@@ -179,6 +208,7 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
           vendor: "", price: "", estimatedDelivery: "", highlight: "", timeToConsume: "", isPinned: "false",
           recipient: "", occasion: "", budgetEstimated: "", budgetActual: "", giftStatus: "idea",
           habitFrequency: "daily", habitStreak: 0, habitLastChecked: "",
+          recurrence: "none", reminderAt: "", eventDate: "",
         });
         setChecklist([]); setAutoTags([]); setLinkPreview(null); setNewChecklistItem("");
       }
@@ -215,7 +245,11 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
     title: formData.title,
     project: formData.project === "none" ? null : formData.project || null,
     description: formData.description || null,
-    dueDate: formData.dueDate || null,
+    dueDate: cardType === "reminder"
+      ? (formData.eventDate
+          ? (formData.recurrence === "yearly" ? nextAnnualOccurrence(formData.eventDate) : formData.eventDate)
+          : null)
+      : (formData.dueDate || null),
     owner: formData.owner === "unassigned" ? null : formData.owner || null,
     priority: formData.priority,
     columnId: formData.columnId,
@@ -233,8 +267,8 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
     timeToConsume: cardType === "bookmark" ? (formData.timeToConsume || null) : null,
     autoTags: cardType === "bookmark" ? (autoTags.length > 0 ? autoTags : null) : null,
     isPinned: cardType === "note" ? formData.isPinned : "false",
-    recipient: cardType === "gift" ? (formData.recipient || null) : null,
-    occasion: cardType === "gift" ? (formData.occasion || null) : null,
+    recipient: ["gift", "reminder"].includes(cardType) ? (formData.recipient || null) : null,
+    occasion: ["gift", "reminder"].includes(cardType) ? (formData.occasion || null) : null,
     budgetEstimated: cardType === "gift" ? (formData.budgetEstimated || null) : null,
     budgetActual: cardType === "gift" ? (formData.budgetActual || null) : null,
     giftStatus: cardType === "gift" ? formData.giftStatus : null,
@@ -242,6 +276,15 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
     habitStreak: cardType === "habit" ? (formData.habitStreak || 0) : null,
     habitLastChecked: cardType === "habit" ? (formData.habitLastChecked || null) : null,
     habitLog: null,
+    recurrence: cardType === "task" || cardType === "reminder"
+      ? (formData.recurrence !== "none" ? formData.recurrence : null)
+      : null,
+    reminderAt: formData.reminderAt || null,
+    // reset notification flag whenever reminder time changes
+    reminderNotifiedAt: isEditing && card && card.reminderAt === (formData.reminderAt || null)
+      ? card.reminderNotifiedAt
+      : null,
+    eventDate: cardType === "reminder" ? (formData.eventDate || null) : null,
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -501,6 +544,37 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
               </>
             )}
 
+            {/* REMINDER fields */}
+            {cardType === "reminder" && (
+              <>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label className="text-sm font-medium text-gray-700 mb-2">Who / What</Label>
+                    <Input value={formData.recipient} onChange={e => setFormData(prev => ({ ...prev, recipient: e.target.value }))} placeholder="Mum, Sam & Alex, Car rego..." />
+                  </div>
+                  <div>
+                    <Label className="text-sm font-medium text-gray-700 mb-2">Occasion</Label>
+                    <Select value={formData.occasion || "Birthday"} onValueChange={v => setFormData(prev => ({ ...prev, occasion: v }))}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>{REMINDER_OCCASIONS.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div>
+                  <Label className="text-sm font-medium text-gray-700 mb-2 flex items-center gap-1.5">
+                    <CalendarHeart className="h-3.5 w-3.5" />Date
+                    <span className="text-gray-400 font-normal text-xs">include the year for birthdays to see their age</span>
+                  </Label>
+                  <NLDateInput value={formData.eventDate} onChange={v => setFormData(prev => ({ ...prev, eventDate: v }))} placeholder='e.g. "12 aug 1985", "june 3"' />
+                </div>
+                <button type="button" onClick={() => setFormData(prev => ({ ...prev, recurrence: prev.recurrence === "yearly" ? "none" : "yearly" }))}
+                  className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-sm font-medium transition-colors ${formData.recurrence === "yearly" ? "bg-rose-100 text-rose-700 border-rose-300" : "bg-gray-50 text-gray-500 border-gray-200 hover:border-rose-200"}`}>
+                  <Repeat className="h-3.5 w-3.5" />
+                  {formData.recurrence === "yearly" ? "Repeats every year" : "One-time date"}
+                </button>
+              </>
+            )}
+
             {/* Bookmark: auto-tags + time + quote */}
             {cardType === "bookmark" && (
               <>
@@ -666,13 +740,23 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {cardType !== "purchase" && cardType !== "note" && (
+              {cardType !== "purchase" && cardType !== "note" && cardType !== "reminder" && (
                 <div>
                   <Label className="text-sm font-medium text-gray-700 mb-2">Due Date</Label>
-                  <Input type="date" value={formData.dueDate} onChange={e => setFormData(prev => ({ ...prev, dueDate: e.target.value }))} />
+                  <NLDateInput value={formData.dueDate} onChange={v => setFormData(prev => ({ ...prev, dueDate: v }))} />
                 </div>
               )}
-              {cardType !== "habit" && cardType !== "note" && (
+              {cardType === "task" && (
+                <div>
+                  <Label className="text-sm font-medium text-gray-700 mb-2 flex items-center gap-1.5"><Repeat className="h-3.5 w-3.5" />Repeat</Label>
+                  <Select value={formData.recurrence} onValueChange={v => setFormData(prev => ({ ...prev, recurrence: v }))}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>{RECURRENCE_OPTIONS.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
+                  </Select>
+                  {formData.recurrence !== "none" && <p className="text-xs text-gray-400 mt-1">Completing this task creates the next one automatically.</p>}
+                </div>
+              )}
+              {cardType !== "habit" && cardType !== "note" && cardType !== "reminder" && (
                 <div>
                   <Label className="text-sm font-medium text-gray-700 mb-2">Priority</Label>
                   <Select value={formData.priority} onValueChange={value => setFormData(prev => ({ ...prev, priority: value }))}>
@@ -691,6 +775,25 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
                 </div>
               )}
             </div>
+
+            {["task", "reminder", "gift"].includes(cardType) && (
+              <div>
+                <Label className="text-sm font-medium text-gray-700 mb-2 flex items-center gap-1.5">
+                  <Bell className="h-3.5 w-3.5" />Remind me <span className="text-gray-400 font-normal text-xs">optional — sends a notification</span>
+                </Label>
+                <div className="flex items-start gap-2">
+                  <div className="flex-1">
+                    <NLDateInput withTime value={formData.reminderAt} onChange={v => setFormData(prev => ({ ...prev, reminderAt: v }))} />
+                  </div>
+                  {formData.reminderAt && (
+                    <Button type="button" variant="ghost" size="icon" className="text-gray-400 shrink-0" title="Clear reminder"
+                      onClick={() => setFormData(prev => ({ ...prev, reminderAt: "" }))}>
+                      <X className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {cardType !== "habit" && (
