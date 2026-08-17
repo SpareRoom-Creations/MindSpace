@@ -10,6 +10,7 @@ import {
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { storage } from "./storage";
+import { runMigrations } from "./migrations";
 
 const app = express();
 
@@ -84,6 +85,7 @@ app.use((req, res, next) => {
 (async () => {
   // Initialize database with default data
   try {
+    await runMigrations();
     await (storage as any).initializeDefaultData?.();
     log("Database initialized with default data");
   } catch (error) {
