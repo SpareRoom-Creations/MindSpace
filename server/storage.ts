@@ -559,17 +559,14 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteProject(id: number): Promise<void> {
-    const cardsUsingProject = await db
-      .select()
-      .from(cards)
-      .where(eq(cards.project, id.toString()));
+    const project = await this.getProjectById(id);
+    if (!project) return;
 
-    if (cardsUsingProject.length > 0) {
-      await db
-        .update(cards)
-        .set({ project: null })
-        .where(eq(cards.project, id.toString()));
-    }
+    // Cards reference projects by name; clear only on this project's board.
+    await db
+      .update(cards)
+      .set({ project: null })
+      .where(and(eq(cards.boardId, project.boardId), eq(cards.project, project.name)));
 
     await db.delete(projects).where(eq(projects.id, id));
   }
@@ -601,17 +598,14 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteOwner(id: number): Promise<void> {
-    const cardsUsingOwner = await db
-      .select()
-      .from(cards)
-      .where(eq(cards.owner, id.toString()));
+    const owner = await this.getOwnerById(id);
+    if (!owner) return;
 
-    if (cardsUsingOwner.length > 0) {
-      await db
-        .update(cards)
-        .set({ owner: null })
-        .where(eq(cards.owner, id.toString()));
-    }
+    // Cards reference owners by name; clear only on this owner's board.
+    await db
+      .update(cards)
+      .set({ owner: null })
+      .where(and(eq(cards.boardId, owner.boardId), eq(cards.owner, owner.name)));
 
     await db.delete(owners).where(eq(owners.id, id));
   }
