@@ -3,6 +3,11 @@ import {
   cards,
   projects,
   owners,
+  boards,
+  boardMembers,
+  type Board,
+  type BoardMember,
+  type BoardSummary,
   type Column, 
   type Card,
   type Project,
@@ -20,16 +25,28 @@ import {
 } from "@shared/schema";
 import { computeNextOccurrence, parseLocalDate } from "@shared/dates";
 import { db } from "./db";
-import { eq, desc, max, isNull, isNotNull, and } from "drizzle-orm";
+import { eq, desc, max, isNull, isNotNull, and, or, sql } from "drizzle-orm";
 
 export interface IStorage {
-  getColumns(): Promise<Column[]>;
+  // Boards
+  getBoardsForUser(userId: string, email: string): Promise<BoardSummary[]>;
+  getBoard(id: number): Promise<Board | undefined>;
+  createBoard(name: string, ownerId: string): Promise<Board>;
+  renameBoard(id: number, name: string): Promise<Board>;
+  deleteBoard(id: number): Promise<void>;
+  hasBoardAccess(boardId: number, userId: string, email: string): Promise<boolean>;
+  isBoardOwner(boardId: number, userId: string): Promise<boolean>;
+  getBoardMembers(boardId: number): Promise<BoardMember[]>;
+  addBoardMember(boardId: number, email: string): Promise<BoardMember>;
+  removeBoardMember(boardId: number, memberId: number): Promise<void>;
+
+  getColumns(boardId: number): Promise<Column[]>;
   createColumn(column: InsertColumn): Promise<Column>;
   updateColumn(update: UpdateColumn): Promise<Column>;
   deleteColumn(id: number): Promise<void>;
   
-  getCards(): Promise<Card[]>;
-  getArchivedCards(): Promise<Card[]>;
+  getCards(boardId: number): Promise<Card[]>;
+  getArchivedCards(boardId: number): Promise<Card[]>;
   getCardsByColumn(columnId: number): Promise<Card[]>;
   createCard(card: InsertCard): Promise<Card>;
   updateCard(update: UpdateCard): Promise<Card>;
@@ -37,24 +54,167 @@ export interface IStorage {
   moveCard(request: MoveCardRequest): Promise<void>;
   archiveCard(id: number): Promise<Card>;
   unarchiveCard(id: number): Promise<Card>;
-  autoArchiveOldDoneCards(): Promise<number>;
+  autoArchiveOldDoneCards(boardId: number): Promise<number>;
 
-  getProjects(): Promise<Project[]>;
+  getProjects(boardId: number): Promise<Project[]>;
   createProject(project: InsertProject): Promise<Project>;
   updateProject(update: UpdateProject): Promise<Project>;
   deleteProject(id: number): Promise<void>;
 
-  getOwners(): Promise<Owner[]>;
+  getOwners(boardId: number): Promise<Owner[]>;
   createOwner(owner: InsertOwner): Promise<Owner>;
   updateOwner(update: UpdateOwner): Promise<Owner>;
   deleteOwner(id: number): Promise<void>;
   
-  getKanbanData(): Promise<KanbanData>;
+  getKanbanData(boardId: number): Promise<KanbanData>;
 }
 
 export class DatabaseStorage implements IStorage {
-  async getColumns(): Promise<Column[]> {
-    return await db.select().from(columns).orderBy(columns.position);
+  // ── Boards ──────────────────────────────────────────────────────────────
+
+  async getBoardsForUser(userId: string, email: string): Promise<BoardSummary[]> {
+    // Bind pending invites (email-only memberships) to this user id
+    if (email) {
+      await db
+        .update(boardMembers)
+        .set({ userId })
+        .where(and(eq(boardMembers.email, email), isNull(boardMembers.userId)));
+    }
+
+    // Claim an unowned legacy board for the first user who signs in
+    const owned = await db.select().from(boards).where(eq(boards.ownerId, userId));
+    if (owned.length === 0) {
+      const [legacy] = await db.select().from(boards).where(eq(boards.ownerId, "")).limit(1);
+      if (legacy) {
+        await db.update(boards).set({ ownerId: userId }).where(and(eq(boards.id, legacy.id), eq(boards.ownerId, "")));
+      }
+    }
+
+    const ownedBoards = await db.select().from(boards).where(eq(boards.ownerId, userId));
+    const memberships = await db
+      .select({ board: boards })
+      .from(boardMembers)
+      .innerJoin(boards, eq(boardMembers.boardId, boards.id))
+      .where(eq(boardMembers.userId, userId));
+
+    const result: BoardSummary[] = [
+      ...ownedBoards.map((b) => ({ ...b, role: "owner" as const })),
+      ...memberships
+        .map((m) => ({ ...m.board, role: "member" as const }))
+        .filter((b) => b.ownerId !== userId),
+    ];
+
+    // Every user gets at least one board
+    if (result.length === 0) {
+      const board = await this.createBoard("My Board", userId);
+      result.push({ ...board, role: "owner" });
+    }
+    return result;
+  }
+
+  async getBoard(id: number): Promise<Board | undefined> {
+    const [board] = await db.select().from(boards).where(eq(boards.id, id));
+    return board;
+  }
+
+  async createBoard(name: string, ownerId: string): Promise<Board> {
+    const [board] = await db.insert(boards).values({ name, ownerId }).returning();
+    // Seed default columns so the board is usable immediately
+    const defaultColumns = [
+      { title: "Inbox / Scratchpad",   position: 0 },
+      { title: "Backlog / Ideas",      position: 1 },
+      { title: "Queue / To Do",        position: 2 },
+      { title: "Active / In Progress", position: 3 },
+      { title: "Archived / Done",      position: 4 },
+    ];
+    for (const col of defaultColumns) {
+      await db.insert(columns).values({ ...col, boardId: board.id });
+    }
+    return board;
+  }
+
+  async renameBoard(id: number, name: string): Promise<Board> {
+    const [board] = await db.update(boards).set({ name }).where(eq(boards.id, id)).returning();
+    if (!board) throw new Error("Board not found");
+    return board;
+  }
+
+  async deleteBoard(id: number): Promise<void> {
+    await db.delete(cards).where(eq(cards.boardId, id));
+    await db.delete(columns).where(eq(columns.boardId, id));
+    await db.delete(projects).where(eq(projects.boardId, id));
+    await db.delete(owners).where(eq(owners.boardId, id));
+    await db.delete(boardMembers).where(eq(boardMembers.boardId, id));
+    await db.delete(boards).where(eq(boards.id, id));
+  }
+
+  async hasBoardAccess(boardId: number, userId: string, email: string): Promise<boolean> {
+    const [board] = await db.select().from(boards).where(eq(boards.id, boardId));
+    if (!board) return false;
+    if (board.ownerId === userId) return true;
+    const conditions = [eq(boardMembers.userId, userId)];
+    if (email) conditions.push(eq(boardMembers.email, email));
+    const members = await db
+      .select({ id: boardMembers.id })
+      .from(boardMembers)
+      .where(and(eq(boardMembers.boardId, boardId), or(...conditions)))
+      .limit(1);
+    return members.length > 0;
+  }
+
+  async isBoardOwner(boardId: number, userId: string): Promise<boolean> {
+    const [board] = await db.select().from(boards).where(eq(boards.id, boardId));
+    return !!board && board.ownerId === userId;
+  }
+
+  async getBoardMembers(boardId: number): Promise<BoardMember[]> {
+    return await db.select().from(boardMembers).where(eq(boardMembers.boardId, boardId));
+  }
+
+  async addBoardMember(boardId: number, email: string): Promise<BoardMember> {
+    const [member] = await db
+      .insert(boardMembers)
+      .values({ boardId, email: email.toLowerCase().trim() })
+      .onConflictDoNothing()
+      .returning();
+    if (member) return member;
+    const [existing] = await db
+      .select()
+      .from(boardMembers)
+      .where(and(eq(boardMembers.boardId, boardId), eq(boardMembers.email, email.toLowerCase().trim())));
+    return existing;
+  }
+
+  async removeBoardMember(boardId: number, memberId: number): Promise<void> {
+    await db
+      .delete(boardMembers)
+      .where(and(eq(boardMembers.id, memberId), eq(boardMembers.boardId, boardId)));
+  }
+
+  // ── Columns ─────────────────────────────────────────────────────────────
+
+  async getColumns(boardId: number): Promise<Column[]> {
+    return await db.select().from(columns).where(eq(columns.boardId, boardId)).orderBy(columns.position);
+  }
+
+  async getColumnById(id: number): Promise<Column | undefined> {
+    const [col] = await db.select().from(columns).where(eq(columns.id, id));
+    return col;
+  }
+
+  async getCardById(id: number): Promise<Card | undefined> {
+    const [card] = await db.select().from(cards).where(eq(cards.id, id));
+    return card;
+  }
+
+  async getProjectById(id: number): Promise<Project | undefined> {
+    const [p] = await db.select().from(projects).where(eq(projects.id, id));
+    return p;
+  }
+
+  async getOwnerById(id: number): Promise<Owner | undefined> {
+    const [o] = await db.select().from(owners).where(eq(owners.id, id));
+    return o;
   }
 
   async createColumn(insertColumn: InsertColumn): Promise<Column> {
@@ -89,7 +249,8 @@ export class DatabaseStorage implements IStorage {
       throw new Error("Column not found");
     }
 
-    const allColumns = await db.select().from(columns);
+    const boardId = columnToDelete[0].boardId;
+    const allColumns = await db.select().from(columns).where(eq(columns.boardId, boardId));
     if (allColumns.length <= 1) {
       throw new Error("Cannot delete the last column");
     }
@@ -97,6 +258,7 @@ export class DatabaseStorage implements IStorage {
     const targetColumn = await db
       .select()
       .from(columns)
+      .where(eq(columns.boardId, boardId))
       .orderBy(columns.position)
       .limit(2);
 
@@ -122,12 +284,12 @@ export class DatabaseStorage implements IStorage {
     await db.delete(columns).where(eq(columns.id, id));
   }
 
-  async getCards(): Promise<Card[]> {
-    return await db.select().from(cards).where(isNull(cards.archivedAt));
+  async getCards(boardId: number): Promise<Card[]> {
+    return await db.select().from(cards).where(and(eq(cards.boardId, boardId), isNull(cards.archivedAt)));
   }
 
-  async getArchivedCards(): Promise<Card[]> {
-    return await db.select().from(cards).where(isNotNull(cards.archivedAt));
+  async getArchivedCards(boardId: number): Promise<Card[]> {
+    return await db.select().from(cards).where(and(eq(cards.boardId, boardId), isNotNull(cards.archivedAt)));
   }
 
   async getCardsByColumn(columnId: number): Promise<Card[]> {
@@ -139,6 +301,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createCard(insertCard: InsertCard): Promise<Card> {
+    // Always derive boardId from the target column so the two can't diverge
+    const [col] = await db.select().from(columns).where(eq(columns.id, insertCard.columnId));
+    if (!col) throw new Error("Column not found");
+    insertCard = { ...insertCard, boardId: col.boardId };
+
     const maxPositionResult = await db
       .select({ maxPos: max(cards.position) })
       .from(cards)
@@ -213,7 +380,7 @@ export class DatabaseStorage implements IStorage {
     const oldColumnId = card.columnId;
 
     // Recurring task: moving into the last ("Done") column spawns the next occurrence
-    const allColumns = await this.getColumns();
+    const allColumns = await this.getColumns(card.boardId);
     const lastColumnId = allColumns[allColumns.length - 1]?.id;
     if (
       card.recurrence &&
@@ -231,6 +398,7 @@ export class DatabaseStorage implements IStorage {
         .select({ id: cards.id })
         .from(cards)
         .where(and(
+          eq(cards.boardId, card.boardId),
           eq(cards.title, card.title),
           eq(cards.cardType, "task"),
           isNull(cards.archivedAt),
@@ -306,7 +474,9 @@ export class DatabaseStorage implements IStorage {
   }
 
   async unarchiveCard(id: number): Promise<Card> {
-    const allColumns = await this.getColumns();
+    const [existing] = await db.select().from(cards).where(eq(cards.id, id));
+    if (!existing) throw new Error("Card not found");
+    const allColumns = await this.getColumns(existing.boardId);
     const firstColumn = allColumns[0];
     
     const maxPositionResult = await db
@@ -331,8 +501,8 @@ export class DatabaseStorage implements IStorage {
     return card;
   }
 
-  async autoArchiveOldDoneCards(): Promise<number> {
-    const allColumns = await this.getColumns();
+  async autoArchiveOldDoneCards(boardId: number): Promise<number> {
+    const allColumns = await this.getColumns(boardId);
     if (allColumns.length === 0) return 0;
     
     const lastColumn = allColumns[allColumns.length - 1];
@@ -362,8 +532,8 @@ export class DatabaseStorage implements IStorage {
     return archivedCount;
   }
 
-  async getProjects(): Promise<Project[]> {
-    return await db.select().from(projects).orderBy(projects.name);
+  async getProjects(boardId: number): Promise<Project[]> {
+    return await db.select().from(projects).where(eq(projects.boardId, boardId)).orderBy(projects.name);
   }
 
   async createProject(insertProject: InsertProject): Promise<Project> {
@@ -404,8 +574,8 @@ export class DatabaseStorage implements IStorage {
     await db.delete(projects).where(eq(projects.id, id));
   }
 
-  async getOwners(): Promise<Owner[]> {
-    return await db.select().from(owners).orderBy(owners.name);
+  async getOwners(boardId: number): Promise<Owner[]> {
+    return await db.select().from(owners).where(eq(owners.boardId, boardId)).orderBy(owners.name);
   }
 
   async createOwner(insertOwner: InsertOwner): Promise<Owner> {
@@ -447,11 +617,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Reminder cards (birthdays, anniversaries) roll forward automatically once their date passes.
-  async rolloverRecurringReminders(): Promise<void> {
+  async rolloverRecurringReminders(boardId: number): Promise<void> {
     const reminderCards = await db
       .select()
       .from(cards)
-      .where(and(eq(cards.cardType, "reminder"), isNull(cards.archivedAt)));
+      .where(and(eq(cards.boardId, boardId), eq(cards.cardType, "reminder"), isNull(cards.archivedAt)));
 
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
@@ -484,15 +654,15 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
-  async getKanbanData(): Promise<KanbanData> {
-    await this.autoArchiveOldDoneCards();
-    await this.rolloverRecurringReminders();
+  async getKanbanData(boardId: number): Promise<KanbanData> {
+    await this.autoArchiveOldDoneCards(boardId);
+    await this.rolloverRecurringReminders(boardId);
 
     const [columnsData, cardsData, projectsData, ownersData] = await Promise.all([
-      this.getColumns(),
-      this.getCards(),
-      this.getProjects(),
-      this.getOwners()
+      this.getColumns(boardId),
+      this.getCards(boardId),
+      this.getProjects(boardId),
+      this.getOwners(boardId)
     ]);
     
     return { 
@@ -504,106 +674,18 @@ export class DatabaseStorage implements IStorage {
   }
 
   async initializeDefaultData(): Promise<void> {
-    const existingColumns = await this.getColumns();
-    if (existingColumns.length > 0) {
-      return;
-    }
-
-    const defaultProjects = [
-      { name: "Shopping",  color: "#10B981" },
-      { name: "Podcasts",  color: "#8B5CF6" },
-      { name: "Ideas",     color: "#F59E0B" },
-      { name: "Work",      color: "#3B82F6" },
-      { name: "Personal",  color: "#EC4899" },
-    ];
-
-    const createdProjects = [];
-    for (const proj of defaultProjects) {
-      const project = await this.createProject(proj);
-      createdProjects.push(project);
-    }
-
-    const defaultOwners: { name: string; email: string }[] = [];
-    const createdOwners = [];
-    for (const owner of defaultOwners) {
-      const createdOwner = await this.createOwner(owner);
-      createdOwners.push(createdOwner);
-    }
-
-    const defaultColumns = [
-      { title: "Inbox / Scratchpad",   position: 0 },
-      { title: "Backlog / Ideas",      position: 1 },
-      { title: "Queue / To Do",        position: 2 },
-      { title: "Active / In Progress", position: 3 },
-      { title: "Archived / Done",      position: 4 },
-    ];
-
-    const createdColumns = [];
-    for (const col of defaultColumns) {
-      const column = await this.createColumn(col);
-      createdColumns.push(column);
-    }
-
-    const sampleCards = [
-      {
-        title: "Design new homepage layout",
-        description: "Create a modern, responsive homepage design that improves user engagement and conversion rates.",
-        project: createdProjects[0].name,
-        dueDate: "2024-12-15",
-        owner: "John Smith",
-        columnId: createdColumns[0].id,
-        position: 0
-      },
-      {
-        title: "Setup user authentication",
-        description: "Implement secure user authentication with JWT tokens and password reset functionality.",
-        project: createdProjects[1].name,
-        dueDate: "2024-12-12",
-        owner: "Mike Chen",
-        columnId: createdColumns[0].id,
-        position: 1
-      },
-      {
-        title: "Content strategy planning",
-        description: "Develop comprehensive content strategy for Q1 marketing initiatives.",
-        project: createdProjects[2].name,
-        dueDate: "2024-12-20",
-        owner: "Sarah Johnson",
-        columnId: createdColumns[0].id,
-        position: 2
-      },
-      {
-        title: "API integration testing",
-        description: "Testing all API endpoints and ensuring proper error handling across the application.",
-        project: createdProjects[1].name,
-        dueDate: "2024-12-18",
-        owner: "Mike Chen",
-        columnId: createdColumns[1].id,
-        position: 0
-      },
-      {
-        title: "Social media graphics",
-        description: "Creating engaging graphics for Instagram, Twitter, and LinkedIn posts.",
-        project: createdProjects[2].name,
-        dueDate: "2024-12-16",
-        owner: "Sarah Johnson",
-        columnId: createdColumns[1].id,
-        position: 1
-      },
-      {
-        title: "Project kickoff meeting",
-        description: "Successfully conducted project kickoff meeting with all stakeholders.",
-        project: createdProjects[0].name,
-        dueDate: "2024-12-10",
-        owner: "John Smith",
-        columnId: createdColumns[2].id,
-        position: 0
+    // Migration: pre-boards data carries boardId 1 (the column default).
+    // Ensure a board row with id 1 exists so that data stays reachable; it
+    // remains unclaimed (ownerId "") until the first user signs in.
+    const existingBoards = await db.select().from(boards).limit(1);
+    if (existingBoards.length === 0) {
+      const legacyColumns = await db.select().from(columns).limit(1);
+      if (legacyColumns.length > 0) {
+        await db.execute(sql`INSERT INTO boards (id, name, owner_id) VALUES (1, 'My Board', '') ON CONFLICT (id) DO NOTHING`);
+        await db.execute(sql`SELECT setval(pg_get_serial_sequence('boards', 'id'), GREATEST((SELECT MAX(id) FROM boards), 1))`);
       }
-    ];
-
-    for (const cardData of sampleCards) {
-      await db.insert(cards).values(cardData);
     }
+    return;
   }
 }
 

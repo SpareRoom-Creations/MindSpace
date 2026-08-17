@@ -1,11 +1,55 @@
 import express, { type Request, Response, NextFunction } from "express";
+import cors from "cors";
+import { clerkMiddleware } from "@clerk/express";
+import { publishableKeyFromHost } from "@clerk/shared/keys";
+import {
+  CLERK_PROXY_PATH,
+  clerkProxyMiddleware,
+  getClerkProxyHost,
+} from "./middlewares/clerkProxyMiddleware";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { storage } from "./storage";
 
 const app = express();
+
+app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
+
+// Restrict credentialed CORS to this app's own domains — reflecting every
+// origin with credentials would let hostile sites make authenticated calls.
+const allowedHosts = new Set<string>(
+  [
+    ...(process.env.REPLIT_DOMAINS?.split(",") ?? []),
+    process.env.REPLIT_DEV_DOMAIN,
+    "localhost",
+    "127.0.0.1",
+  ].filter((h): h is string => !!h).map((h) => h.trim()),
+);
+
+app.use(
+  cors({
+    credentials: true,
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, true); // same-origin / non-browser
+      try {
+        callback(null, allowedHosts.has(new URL(origin).hostname));
+      } catch {
+        callback(null, false);
+      }
+    },
+  }),
+);
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
+
+app.use(
+  clerkMiddleware((req) => ({
+    publishableKey: publishableKeyFromHost(
+      getClerkProxyHost(req) ?? "",
+      process.env.CLERK_PUBLISHABLE_KEY,
+    ),
+  })),
+);
 
 app.use((req, res, next) => {
   const start = Date.now();

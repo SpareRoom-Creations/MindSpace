@@ -12,8 +12,8 @@ interface ActionResult {
   success: boolean;
 }
 
-export async function executeAICommand(userCommand: string): Promise<{ message: string; actions: ActionResult[] }> {
-  const kanbanData = await storage.getKanbanData();
+export async function executeAICommand(userCommand: string, boardId: number): Promise<{ message: string; actions: ActionResult[] }> {
+  const kanbanData = await storage.getKanbanData(boardId);
 
   const boardState = {
     columns: kanbanData.columns.map(c => ({ id: c.id, title: c.title, position: c.position })),
@@ -85,11 +85,24 @@ Respond with ONLY valid JSON in this exact format:
   const results: ActionResult[] = [];
   let newColumnId: number | null = null;
 
+  // Guard every model-supplied id against cross-board access.
+  const assertCardOnBoard = async (cardId: number) => {
+    const card = await storage.getCardById(cardId);
+    if (!card || card.boardId !== boardId) throw new Error(`Card #${cardId} is not on this board`);
+    return card;
+  };
+  const assertColumnOnBoard = async (columnId: number) => {
+    const col = await storage.getColumnById(columnId);
+    if (!col || col.boardId !== boardId) throw new Error(`Column #${columnId} is not on this board`);
+    return col;
+  };
+
   for (const action of plan.actions) {
     try {
       switch (action.type) {
         case "create_column": {
           const col = await storage.createColumn({
+            boardId,
             title: action.params.title,
             position: action.params.position ?? kanbanData.columns.length,
           });
@@ -103,8 +116,10 @@ Respond with ONLY valid JSON in this exact format:
           if (targetId === "NEW_COLUMN" && newColumnId) {
             targetId = newColumnId;
           }
+          await assertColumnOnBoard(targetId);
           const cardIds: number[] = action.params.cardIds || [];
           for (let i = 0; i < cardIds.length; i++) {
+            await assertCardOnBoard(cardIds[i]);
             await storage.moveCard({
               cardId: cardIds[i],
               targetColumnId: targetId,
@@ -116,6 +131,7 @@ Respond with ONLY valid JSON in this exact format:
         }
 
         case "create_card": {
+          await assertColumnOnBoard(action.params.columnId);
           await storage.createCard({
             title: action.params.title,
             columnId: action.params.columnId,
@@ -131,30 +147,34 @@ Respond with ONLY valid JSON in this exact format:
         }
 
         case "update_card": {
+          await assertCardOnBoard(action.params.cardId);
           const updateData: Record<string, any> = { id: action.params.cardId };
           if (action.params.title) updateData.title = action.params.title;
           if (action.params.project) updateData.project = action.params.project;
           if (action.params.owner) updateData.owner = action.params.owner;
           if (action.params.priority) updateData.priority = action.params.priority;
           if (action.params.description) updateData.description = action.params.description;
-          await storage.updateCard(updateData);
+          await storage.updateCard(updateData as any);
           results.push({ action: "update_card", detail: `Updated card #${action.params.cardId}`, success: true });
           break;
         }
 
         case "delete_card": {
+          await assertCardOnBoard(action.params.cardId);
           await storage.deleteCard(action.params.cardId);
           results.push({ action: "delete_card", detail: `Deleted card #${action.params.cardId}`, success: true });
           break;
         }
 
         case "archive_card": {
+          await assertCardOnBoard(action.params.cardId);
           await storage.archiveCard(action.params.cardId);
           results.push({ action: "archive_card", detail: `Archived card #${action.params.cardId}`, success: true });
           break;
         }
 
         case "rename_column": {
+          await assertColumnOnBoard(action.params.columnId);
           await storage.updateColumn({ id: action.params.columnId, title: action.params.title });
           results.push({ action: "rename_column", detail: `Renamed column to "${action.params.title}"`, success: true });
           break;

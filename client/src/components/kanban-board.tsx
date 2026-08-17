@@ -21,6 +21,7 @@ import { ProjectsManager } from "./projects-manager";
 import { OwnersManager } from "./owners-manager";
 import { AICommandBar } from "./ai-command-bar";
 import { ReminderBell } from "./reminder-bell";
+import { BoardSwitcher } from "./board-switcher";
 import { 
   useKanbanData, 
   useCreateColumn, 
@@ -325,9 +326,10 @@ export function KanbanBoard() {
       <header className="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-14 sm:h-16 min-w-0">
-            <div className="flex items-center space-x-2 flex-shrink-0">
+            <div className="flex items-center space-x-2 flex-shrink-0 min-w-0">
               <img src={mindspaceLogo} alt="MindSpace" className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg object-cover" />
-              <h1 className="text-base sm:text-xl font-semibold text-gray-900 hidden sm:block">MindSpace</h1>
+              <h1 className="text-base sm:text-xl font-semibold text-gray-900 hidden lg:block">MindSpace</h1>
+              <BoardSwitcher />
             </div>
             
             <div className="flex items-center space-x-1.5 sm:space-x-3 overflow-x-auto ml-2 scrollbar-hide">

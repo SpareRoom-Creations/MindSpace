@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { useBoardId } from "@/lib/board-context";
 import type { 
   KanbanData, 
   Column, 
@@ -18,17 +19,24 @@ import type {
 } from "@shared/schema";
 
 export function useKanbanData() {
+  const boardId = useBoardId();
   return useQuery<KanbanData>({
-    queryKey: ["/api/kanban"],
+    queryKey: ["/api/kanban", boardId],
+    queryFn: async () => {
+      const res = await apiRequest("GET", `/api/kanban?boardId=${boardId}`);
+      return res.json();
+    },
+    enabled: boardId !== null,
   });
 }
 
 export function useCreateColumn() {
   const queryClient = useQueryClient();
+  const boardId = useBoardId();
   
   return useMutation({
     mutationFn: async (column: InsertColumn): Promise<Column> => {
-      const res = await apiRequest("POST", "/api/columns", column);
+      const res = await apiRequest("POST", "/api/columns", { ...column, boardId });
       return res.json();
     },
     onSuccess: () => {
@@ -121,10 +129,11 @@ export function useMoveCard() {
 // Projects hooks
 export function useCreateProject() {
   const queryClient = useQueryClient();
+  const boardId = useBoardId();
   
   return useMutation({
     mutationFn: async (project: InsertProject): Promise<Project> => {
-      const res = await apiRequest("POST", "/api/projects", project);
+      const res = await apiRequest("POST", "/api/projects", { ...project, boardId });
       return res.json();
     },
     onSuccess: () => {
@@ -165,10 +174,12 @@ export function useDeleteProject() {
 
 export function useCreateOwner() {
   const queryClient = useQueryClient();
+  const boardId = useBoardId();
   
   return useMutation({
     mutationFn: async (owner: InsertOwner): Promise<Owner> => {
-      return await apiRequest("POST", "/api/owners", owner);
+      const res = await apiRequest("POST", "/api/owners", { ...owner, boardId });
+      return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/kanban"] });
@@ -182,7 +193,8 @@ export function useUpdateOwner() {
   
   return useMutation({
     mutationFn: async (update: UpdateOwner): Promise<Owner> => {
-      return await apiRequest("PATCH", `/api/owners/${update.id}`, update);
+      const res = await apiRequest("PATCH", `/api/owners/${update.id}`, update);
+      return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/kanban"] });
@@ -206,8 +218,14 @@ export function useDeleteOwner() {
 }
 
 export function useArchivedCards() {
+  const boardId = useBoardId();
   return useQuery<Card[]>({
-    queryKey: ["/api/cards/archived"],
+    queryKey: ["/api/cards/archived", boardId],
+    queryFn: async () => {
+      const res = await apiRequest("GET", `/api/cards/archived?boardId=${boardId}`);
+      return res.json();
+    },
+    enabled: boardId !== null,
   });
 }
 

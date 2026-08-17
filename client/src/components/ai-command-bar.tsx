@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useBoardId } from "@/lib/board-context";
 
 interface ActionResult {
   action: string;
@@ -25,6 +26,7 @@ export function AICommandBar() {
   const inputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<any>(null);
   const { toast } = useToast();
+  const boardId = useBoardId();
 
   useEffect(() => {
     if (isOpen && inputRef.current) {
@@ -104,7 +106,7 @@ export function AICommandBar() {
     setResult(null);
 
     try {
-      const res = await apiRequest("POST", "/api/ai-command", { command: command.trim() });
+      const res = await apiRequest("POST", "/api/ai-command", { command: command.trim(), boardId });
       const data: AIResponse = await res.json();
       setResult(data);
 

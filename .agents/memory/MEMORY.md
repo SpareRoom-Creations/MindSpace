@@ -1,2 +1,4 @@
 - [Radix Select new item](radix-select-new-item.md) — selecting a just-added Select option leaves trigger blank; add item first, set value next render via ref+effect; keep "Add new…" outside the Select.
+- [drizzle-kit push interactive prompt](drizzle-push-interactive.md) — push hangs on composite-unique prompts non-interactively; apply DDL via executeSql and ignore its false re-detection.
+- [WS server vs Vite HMR](ws-vs-vite-hmr.md) — ws `WebSocketServer({server, path})` 400-aborts non-matching upgrades, killing Vite HMR; use noServer + manual upgrade routing.
 - [Responsive breakpoints vs preview widths](responsive-breakpoints.md) — collapse toolbars below 2xl; preview pane ~1056px, screenshot tool ~1280px, so lg/xl clip primary CTAs.
