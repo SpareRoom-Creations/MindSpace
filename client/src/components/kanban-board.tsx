@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, type WheelEvent } from "react";
 import { DragDropContext, type DragResult } from "@/lib/dnd";
 import { Plus, Filter, Settings, Users, BarChart3, List, Columns, Archive, Sparkles, Shuffle, X, ExternalLink, MoreHorizontal } from "lucide-react";
 import {
@@ -168,6 +168,16 @@ export function KanbanBoard() {
   const activeVibe = VIBES.find(v => v.id === vibe) || null;
   const vibeMatchCount = highlightedIds?.size ?? 0;
 
+  const handleNavigationWheel = (event: WheelEvent<HTMLDivElement>) => {
+    const navigation = event.currentTarget;
+    const canScrollHorizontally = navigation.scrollWidth > navigation.clientWidth;
+
+    if (canScrollHorizontally && Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
+      navigation.scrollLeft += event.deltaY;
+      event.preventDefault();
+    }
+  };
+
   const handleFindSpark = () => {
     const allCards = kanbanData?.cards || [];
     const cols = kanbanData?.columns || [];
@@ -332,7 +342,12 @@ export function KanbanBoard() {
               <BoardSwitcher />
             </div>
             
-            <div className="flex items-center space-x-1.5 sm:space-x-3 overflow-x-auto ml-2 scrollbar-hide">
+            <div
+              aria-label="Board navigation"
+              className="ml-2 min-w-0 flex-1 overflow-x-auto overscroll-x-contain py-1"
+              onWheel={handleNavigationWheel}
+            >
+              <div className="flex w-max items-center space-x-1.5 sm:space-x-3 pr-1">
               <div className="flex items-center bg-gray-100 rounded-lg p-0.5 flex-shrink-0">
                 <Button
                   variant={viewMode === "board" ? "default" : "ghost"}
@@ -462,6 +477,7 @@ export function KanbanBoard() {
                 <Plus className="h-4 w-4 sm:mr-1.5" />
                 <span className="hidden sm:inline">Add Card</span>
               </Button>
+              </div>
             </div>
           </div>
         </div>
