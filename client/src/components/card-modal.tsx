@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { X, Trash2, Archive, Plus, CheckSquare, Link, ShoppingBag, Lightbulb, ClipboardList, Loader2, Check, Bookmark, Quote, Clock, Gift, Pin, StickyNote, RefreshCw, Repeat, ArrowRight, Bell, CalendarHeart } from "lucide-react";
+import { X, Trash2, Archive, Plus, CheckSquare, Link, ShoppingBag, Lightbulb, ClipboardList, Loader2, Check, Bookmark, Quote, Clock, Gift, Pin, StickyNote, RefreshCw, Repeat, ArrowRight, Bell, CalendarHeart, Briefcase, Pencil } from "lucide-react";
 import { NLDateInput } from "@/components/ui/nl-date-input";
 import { parseLocalDate, formatDateOnly } from "@shared/dates";
 import {
@@ -25,7 +25,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useCreateCard, useUpdateCard, useDeleteCard, useArchiveCard, useCreateProject } from "@/hooks/use-kanban";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
-import type { Card, Column, Project, Owner, InsertCard, UpdateCard, ChecklistItem, LinkPreview, ShippingStage } from "@shared/schema";
+import { getChangedCardFields } from "@/lib/card-updates";
+import type { Card, Column, Project, Owner, InsertCard, UpdateCard, ChecklistItem, LinkPreview, ShippingStage, ApplicationLink } from "@shared/schema";
 
 interface CardModalProps {
   isOpen: boolean;
@@ -71,6 +72,7 @@ const CARD_TYPES = [
   { value: "note",     label: "Note",           description: "Quick scratchpad — just write, pin to stay visible",                         icon: StickyNote,    color: "bg-orange-50 border-orange-200 text-orange-700",  selectedColor: "bg-orange-500 text-white border-orange-500" },
   { value: "idea",     label: "Idea",           description: "Capture creative sparks, project concepts, and sudden inspiration",          icon: Lightbulb,     color: "bg-amber-50 border-amber-200 text-amber-700",     selectedColor: "bg-amber-500 text-white border-amber-500" },
   { value: "bookmark", label: "Bookmark",       description: "Save external web links, articles, and references with auto-previews",       icon: Bookmark,      color: "bg-purple-50 border-purple-200 text-purple-700",  selectedColor: "bg-purple-600 text-white border-purple-600" },
+  { value: "job_application", label: "Job Application", description: "Keep every application link and next step together",                 icon: Briefcase,     color: "bg-sky-50 border-sky-200 text-sky-700",        selectedColor: "bg-sky-600 text-white border-sky-600" },
   { value: "purchase", label: "Purchase",       description: "Track orders with vendor, price, and a 4-stage shipping progress bar",       icon: ShoppingBag,   color: "bg-emerald-50 border-emerald-200 text-emerald-700", selectedColor: "bg-emerald-600 text-white border-emerald-600" },
   { value: "habit",    label: "Habit / Routine", description: "Track recurring habits with streak counter and one-click check-in",         icon: Repeat,        color: "bg-teal-50 border-teal-200 text-teal-700",        selectedColor: "bg-teal-600 text-white border-teal-600" },
   { value: "gift",     label: "Gift / Occasion", description: "Track gift ideas with recipient, budget & status",                         icon: Gift,          color: "bg-pink-50 border-pink-200 text-pink-700",        selectedColor: "bg-pink-600 text-white border-pink-600" },
@@ -105,6 +107,7 @@ const TYPE_PROJECT_HINTS: Record<string, string[]> = {
   idea:     ["idea", "creative", "concept", "brainstorm", "inspiration"],
   gift:     ["gift", "occasion", "birthday", "christmas", "present"],
   habit:    ["habit", "routine", "health", "wellness", "fitness"],
+  job_application: ["job", "career", "work", "application", "resume"],
   note:     [],
   task:     ["work", "task", "project", "personal"],
 };
@@ -117,6 +120,14 @@ function getDefaultProjectForType(type: string, projects: Project[]): string {
 }
 
 function generateId() { return Math.random().toString(36).slice(2, 10); }
+function isHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value.trim());
+    return (url.protocol === "http:" || url.protocol === "https:") && Boolean(url.hostname);
+  } catch {
+    return false;
+  }
+}
 
 export function CardModal({ isOpen, onClose, card, columns, projects, owners, defaultColumnId }: CardModalProps) {
   const [step, setStep] = useState<"type" | "form">("type");
@@ -134,6 +145,12 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
   });
   const [checklist, setChecklist] = useState<ChecklistItem[]>([]);
   const [newChecklistItem, setNewChecklistItem] = useState("");
+  const [editingChecklistId, setEditingChecklistId] = useState<string | null>(null);
+  const [applicationLinks, setApplicationLinks] = useState<ApplicationLink[]>([]);
+  const [linkLabel, setLinkLabel] = useState("");
+  const [applicationUrl, setApplicationUrl] = useState("");
+  const [editingLinkId, setEditingLinkId] = useState<string | null>(null);
+  const [linkError, setLinkError] = useState("");
   const [autoTags, setAutoTags] = useState<string[]>([]);
   const [newTag, setNewTag] = useState("");
   const [linkPreview, setLinkPreview] = useState<LinkPreview | null>(null);
@@ -194,6 +211,8 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
           eventDate: card.eventDate || "",
         });
         setChecklist((card.checklistItems as ChecklistItem[]) || []);
+        setApplicationLinks((card.applicationLinks || []).map(link => ({ ...link })));
+        setLinkLabel(""); setApplicationUrl(""); setEditingLinkId(null); setLinkError("");
         setAutoTags((card.autoTags as string[]) || []);
         setLinkPreview((card.linkPreviewData as LinkPreview) || null);
       } else {
@@ -210,7 +229,7 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
           habitFrequency: "daily", habitStreak: 0, habitLastChecked: "",
           recurrence: "none", reminderAt: "", eventDate: "",
         });
-        setChecklist([]); setAutoTags([]); setLinkPreview(null); setNewChecklistItem("");
+        setChecklist([]); setApplicationLinks([]); setLinkLabel(""); setApplicationUrl(""); setEditingLinkId(null); setLinkError(""); setAutoTags([]); setLinkPreview(null); setNewChecklistItem("");
       }
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -257,7 +276,10 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
     imageUrl: formData.imageUrl || null,
     linkUrl: ["idea", "bookmark"].includes(cardType) ? (formData.linkUrl || null) : null,
     linkPreviewData: ["idea", "bookmark"].includes(cardType) ? (linkPreview || null) : null,
-    checklistItems: checklist.length > 0 ? checklist : null,
+    checklistItems: checklist.length > 0
+      ? checklist.map(item => ({ ...item, text: item.text.trim() })).filter(item => item.text)
+      : null,
+    applicationLinks: cardType === "job_application" ? (applicationLinks.length > 0 ? applicationLinks : null) : null,
     trackingNumber: cardType === "purchase" ? (formData.trackingNumber || null) : null,
     shippingStage: cardType === "purchase" ? formData.shippingStage : null,
     vendor: cardType === "purchase" ? (formData.vendor || null) : null,
@@ -290,9 +312,17 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.title.trim()) { toast({ title: "Error", description: "Title is required", variant: "destructive" }); return; }
+    if (cardType === "job_application" && (linkLabel.trim() || applicationUrl.trim() || editingLinkId)) {
+      setLinkError("Add or update this link before saving the card.");
+      return;
+    }
     try {
       if (isEditing && card) {
-        await updateCard.mutateAsync({ ...buildPayload(), id: card.id } as UpdateCard);
+        const changedFields = getChangedCardFields(
+          card as unknown as Record<string, unknown>,
+          buildPayload(),
+        );
+        await updateCard.mutateAsync({ ...changedFields, id: card.id } as UpdateCard);
         toast({ title: "Success", description: "Card updated" });
       } else {
         await createCard.mutateAsync({ ...buildPayload(), position: 0 } as InsertCard);
@@ -341,6 +371,26 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
     if (!newChecklistItem.trim()) return;
     setChecklist(prev => [...prev, { id: generateId(), text: newChecklistItem.trim(), checked: false }]);
     setNewChecklistItem("");
+  };
+
+  const updateChecklistText = (id: string, text: string) => {
+    setChecklist(prev => prev.map(item => item.id === id ? { ...item, text } : item));
+  };
+
+  const resetApplicationLink = () => {
+    setLinkLabel(""); setApplicationUrl(""); setEditingLinkId(null); setLinkError("");
+  };
+
+  const saveApplicationLink = () => {
+    const label = linkLabel.trim();
+    const url = applicationUrl.trim();
+    if (!label) { setLinkError("Add a short label so this link is easy to scan."); return; }
+    if (!isHttpUrl(url)) { setLinkError("Use a complete HTTP(S) URL, such as https://company.com/portal."); return; }
+    if (!editingLinkId && applicationLinks.length >= 20) { setLinkError("You can save up to 20 links on one application."); return; }
+    setApplicationLinks(prev => editingLinkId
+      ? prev.map(link => link.id === editingLinkId ? { ...link, label, url } : link)
+      : [...prev, { id: generateId(), label, url }]);
+    resetApplicationLink();
   };
 
   const addTag = (tag: string) => {
@@ -464,7 +514,7 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
                 {cardType === "note" ? "Heading (optional)" : "Title *"}
               </Label>
               <VoiceInputField value={formData.title} onChange={value => setFormData(prev => ({ ...prev, title: value }))}
-                placeholder={cardType === "idea" ? "Name this idea..." : cardType === "purchase" ? "What are you buying?" : cardType === "bookmark" ? "What is this?" : cardType === "gift" ? "What's the gift idea?" : cardType === "habit" ? "Name this habit..." : cardType === "note" ? "Title (or leave blank)..." : "Enter card title..."} />
+                 placeholder={cardType === "idea" ? "Name this idea..." : cardType === "purchase" ? "What are you buying?" : cardType === "bookmark" ? "What is this?" : cardType === "job_application" ? "Company · role..." : cardType === "gift" ? "What's the gift idea?" : cardType === "habit" ? "Name this habit..." : cardType === "note" ? "Title (or leave blank)..." : "Enter card title..."} />
             </div>
 
             {/* NOTE: large scratchpad textarea */}
@@ -611,6 +661,48 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
               </>
             )}
 
+            {cardType === "job_application" && (
+              <section className="rounded-2xl border border-sky-200 bg-sky-50/70 p-4 space-y-3">
+                <div className="flex items-start gap-2">
+                  <div className="rounded-xl bg-sky-600 p-2 text-white"><Briefcase className="h-4 w-4" /></div>
+                  <div>
+                    <h3 className="text-sm font-semibold text-sky-950">Application links</h3>
+                    <p className="text-xs text-sky-700/80">Keep the job post, portfolio submission, and recruiter thread in one place.</p>
+                  </div>
+                </div>
+                {applicationLinks.length > 0 && (
+                  <div className="space-y-2">
+                    {applicationLinks.map(item => (
+                      <div key={item.id} className="flex items-center gap-2 rounded-xl border border-sky-100 bg-white px-3 py-2">
+                        <Link className="h-3.5 w-3.5 shrink-0 text-sky-500" />
+                        <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-700">{item.label}</span>
+                        <button type="button" className="rounded-md p-1 text-slate-400 hover:bg-sky-50 hover:text-sky-700" aria-label={`Edit ${item.label}`}
+                          onClick={() => { setEditingLinkId(item.id); setLinkLabel(item.label); setApplicationUrl(item.url); setLinkError(""); }}>
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button type="button" className="rounded-md p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600" aria-label={`Remove ${item.label}`}
+                          onClick={() => {
+                            setApplicationLinks(prev => prev.filter(link => link.id !== item.id));
+                            if (editingLinkId === item.id) resetApplicationLink();
+                          }}>
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-[0.8fr_1.2fr_auto]">
+                  <Input value={linkLabel} onChange={e => { setLinkLabel(e.target.value); setLinkError(""); }} placeholder="Label, e.g. Job post" aria-label="Link label" />
+                  <Input value={applicationUrl} onChange={e => { setApplicationUrl(e.target.value); setLinkError(""); }} placeholder="https://..." aria-label="Application URL" type="url" />
+                  <Button type="button" variant="outline" onClick={saveApplicationLink} className="border-sky-300 text-sky-700 hover:bg-sky-100">
+                    {editingLinkId ? "Update" : <><Plus className="mr-1 h-4 w-4" />Add link</>}
+                  </Button>
+                </div>
+                {editingLinkId && <button type="button" onClick={resetApplicationLink} className="text-xs font-medium text-sky-700 hover:underline">Cancel editing</button>}
+                {linkError && <p role="alert" className="text-xs font-medium text-rose-600">{linkError}</p>}
+              </section>
+            )}
+
             {/* Purchase: shipping fields */}
             {cardType === "purchase" && (
               <>
@@ -662,16 +754,31 @@ export function CardModal({ isOpen, onClose, card, columns, projects, owners, de
                   {checklist.length > 1 && <div className="w-full bg-gray-100 rounded-full h-1 mb-2"><div className="bg-green-500 h-1 rounded-full" style={{ width: `${(checkedCount / checklist.length) * 100}%` }} /></div>}
                   {checklist.map(item => (
                     <div key={item.id} className="flex items-center gap-2 group">
-                      <Checkbox checked={item.checked} onCheckedChange={() => setChecklist(prev => prev.map(i => i.id === item.id ? { ...i, checked: !i.checked } : i))} id={`c-${item.id}`} />
-                      <label htmlFor={`c-${item.id}`} className={`flex-1 text-sm cursor-pointer ${item.checked ? "line-through text-gray-400" : "text-gray-700"}`}>{item.text}</label>
-                      <button type="button" onClick={() => setChecklist(prev => prev.filter(i => i.id !== item.id))} className="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-500"><X className="h-3.5 w-3.5" /></button>
+                      <Checkbox
+                        checked={item.checked}
+                        onCheckedChange={() => setChecklist(prev => prev.map(i => i.id === item.id ? { ...i, checked: !i.checked } : i))}
+                        id={`c-${item.id}`}
+                        aria-label={`${item.checked ? "Mark incomplete" : "Mark complete"}: ${item.text}`}
+                      />
+                      {editingChecklistId === item.id ? (
+                        <Input autoFocus value={item.text} onChange={e => updateChecklistText(item.id, e.target.value)}
+                          onBlur={() => { if (!item.text.trim()) setChecklist(prev => prev.filter(i => i.id !== item.id)); setEditingChecklistId(null); }}
+                          onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} className="h-8 flex-1 text-sm" aria-label="Edit checklist step" />
+                      ) : (
+                        <button type="button" onClick={() => setEditingChecklistId(item.id)}
+                          aria-label={`Edit checklist item: ${item.text}`}
+                          className={`flex-1 text-left text-sm cursor-text ${item.checked ? "line-through text-gray-400" : "text-gray-700"}`}>{item.text}</button>
+                      )}
+                      <button type="button" onClick={() => setChecklist(prev => prev.filter(i => i.id !== item.id))}
+                        aria-label={`Remove checklist item: ${item.text}`}
+                        className="opacity-0 group-hover:opacity-100 focus:opacity-100 text-gray-400 hover:text-red-500"><X className="h-3.5 w-3.5" /></button>
                     </div>
                   ))}
                 </div>
               )}
               <div className="flex gap-2">
-                <Input value={newChecklistItem} onChange={e => setNewChecklistItem(e.target.value)} onKeyDown={e => e.key === "Enter" && (e.preventDefault(), addChecklistItem())} placeholder="Add an item..." className="text-sm" />
-                <Button type="button" variant="outline" size="sm" onClick={addChecklistItem}><Plus className="h-4 w-4" /></Button>
+                <Input value={newChecklistItem} onChange={e => setNewChecklistItem(e.target.value)} onKeyDown={e => e.key === "Enter" && (e.preventDefault(), addChecklistItem())} placeholder="Add an item..." className="text-sm" aria-label="New checklist item" maxLength={500} />
+                <Button type="button" variant="outline" size="sm" onClick={addChecklistItem} aria-label="Add checklist item"><Plus className="h-4 w-4" /></Button>
               </div>
             </div>
 

@@ -64,6 +64,7 @@ export async function runMigrations(): Promise<void> {
       image_url text,
       link_url text,
       link_preview_data jsonb,
+       application_links jsonb,
       checklist_items jsonb,
       tracking_number text,
       shipping_stage text,
@@ -94,6 +95,7 @@ export async function runMigrations(): Promise<void> {
     ALTER TABLE projects ADD COLUMN IF NOT EXISTS board_id integer NOT NULL DEFAULT 1;
     ALTER TABLE owners   ADD COLUMN IF NOT EXISTS board_id integer NOT NULL DEFAULT 1;
     ALTER TABLE cards    ADD COLUMN IF NOT EXISTS board_id integer NOT NULL DEFAULT 1;
+    ALTER TABLE cards    ADD COLUMN IF NOT EXISTS application_links jsonb;
 
     -- Names are now unique per board, not globally.
     ALTER TABLE projects DROP CONSTRAINT IF EXISTS projects_name_unique;

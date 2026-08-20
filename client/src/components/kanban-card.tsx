@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { Calendar, Edit3, Link, ShoppingBag, Lightbulb, ClipboardList, CheckSquare, Package, Truck, MapPin, Home, Bookmark, Play, Clock, Quote, Gift, Pin, StickyNote, Repeat, Flame, Check, Heart, CalendarHeart, Bell } from "lucide-react";
+import { Calendar, Edit3, Link, ShoppingBag, Lightbulb, ClipboardList, CheckSquare, Package, Truck, MapPin, Home, Bookmark, Play, Clock, Quote, Gift, Pin, StickyNote, Repeat, Flame, Check, Heart, CalendarHeart, Bell, Briefcase, ExternalLink } from "lucide-react";
 import { differenceInCalendarDays } from "date-fns";
 import { parseLocalDate } from "@shared/dates";
 import { Card } from "@/components/ui/card";
@@ -55,6 +55,7 @@ const typeIconMap: Record<string, { icon: typeof ClipboardList; color: string }>
   gift:     { icon: Gift,          color: "text-pink-500" },
   habit:    { icon: Repeat,        color: "text-teal-500" },
   reminder: { icon: CalendarHeart, color: "text-rose-500" },
+  job_application: { icon: Briefcase, color: "text-sky-600" },
 };
 
 function isVisualUrl(url: string): boolean {
@@ -104,6 +105,7 @@ export function KanbanCard({ card, onEdit, isDragging, owners = [], projects = [
   const TypeIcon = TypeInfo.icon;
 
   const checklist = (card.checklistItems as ChecklistItem[] | null) || [];
+  const applicationLinks = card.applicationLinks || [];
   const checkedCount = checklist.filter(i => i.checked).length;
   const linkPreview = (card.linkPreviewData as LinkPreview | null);
   const autoTags = (card.autoTags as string[] | null) || [];
@@ -381,16 +383,36 @@ export function KanbanCard({ card, onEdit, isDragging, owners = [], projects = [
         )}
 
         {/* TASK: description */}
-        {cardType === "task" && card.description && (
+        {(cardType === "task" || cardType === "job_application") && card.description && (
           <p className="text-gray-500 text-xs mb-2 line-clamp-2">{card.description}</p>
+        )}
+
+        {cardType === "job_application" && (
+          <div className="mb-2 rounded-xl border border-sky-100 bg-sky-50/70 p-2.5">
+            <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-sky-700">
+              <Briefcase className="h-3 w-3" /> Application trail
+            </div>
+            {applicationLinks.length > 0 ? (
+              <div className="space-y-1">
+                {applicationLinks.map(item => (
+                  <a key={item.id} href={item.url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}
+                    className="flex min-w-0 items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs font-medium text-sky-800 transition-colors hover:bg-white hover:text-sky-600 hover:underline"
+                    aria-label={`Open ${item.label} in a new tab`}>
+                    <span className="truncate">{item.label}</span>
+                    <ExternalLink className="ml-auto h-3 w-3 shrink-0" />
+                  </a>
+                ))}
+              </div>
+            ) : <p className="text-xs text-sky-700/70">Add the links you’ll want at a glance.</p>}
+          </div>
         )}
 
         {/* Checklist progress */}
         {checklist.length > 0 && (
           <div className="flex items-center gap-1.5 mb-2">
             <CheckSquare className="h-3 w-3 text-gray-400 flex-shrink-0" />
-            <div className="flex-1 bg-gray-100 rounded-full h-1.5">
-              <div className="bg-green-500 h-1.5 rounded-full" style={{ width: `${(checkedCount / checklist.length) * 100}%` }} />
+            <div className="flex-1 bg-slate-200 rounded-full h-1.5 overflow-hidden">
+              <div className={`${cardType === "job_application" ? "bg-sky-500" : "bg-green-500"} h-1.5 rounded-full transition-all`} style={{ width: `${(checkedCount / checklist.length) * 100}%` }} />
             </div>
             <span className="text-xs text-gray-400">{checkedCount}/{checklist.length}</span>
           </div>

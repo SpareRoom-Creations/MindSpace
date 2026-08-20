@@ -50,6 +50,35 @@ export type ChecklistItem = {
   checked: boolean;
 };
 
+export const applicationLinkSchema = z.object({
+  id: z.string().trim().min(1).max(100),
+  label: z.string().trim().min(1).max(100),
+  url: z.string().trim().url().max(2048).refine((value) => {
+    try {
+      const protocol = new URL(value).protocol;
+      return protocol === "http:" || protocol === "https:";
+    } catch {
+      return false;
+    }
+  }, "Link must use http:// or https://"),
+});
+
+export type ApplicationLink = z.infer<typeof applicationLinkSchema>;
+
+export const cardTypeSchema = z.enum([
+  "task",
+  "note",
+  "idea",
+  "bookmark",
+  "purchase",
+  "habit",
+  "gift",
+  "reminder",
+  "job_application",
+]);
+
+export type CardType = z.infer<typeof cardTypeSchema>;
+
 export type LinkPreview = {
   title?: string;
   description?: string;
@@ -79,6 +108,8 @@ export const cards = pgTable("cards", {
   // Idea type
   linkUrl: text("link_url"),
   linkPreviewData: jsonb("link_preview_data"),
+  // Job application type
+  applicationLinks: jsonb("application_links").$type<ApplicationLink[]>(),
   // Checklist (any type)
   checklistItems: jsonb("checklist_items"),
   // Purchase type
@@ -133,13 +164,52 @@ export const insertOwnerSchema = createInsertSchema(owners).omit({
   createdAt: true,
 });
 
+const checklistItemSchema = z.object({
+  id: z.string().trim().min(1).max(100),
+  text: z.string().trim().min(1).max(500),
+  checked: z.boolean(),
+});
+
+const cardJsonFields = {
+  applicationLinks: z.array(applicationLinkSchema).max(20).nullable().optional(),
+  checklistItems: z.array(checklistItemSchema).max(100).nullable().optional(),
+};
+
+function validateApplicationLinksForType(
+  card: { cardType?: string | null; applicationLinks?: ApplicationLink[] | null },
+  ctx: z.RefinementCtx,
+) {
+  if (card.cardType !== "job_application" && card.applicationLinks?.length) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["applicationLinks"],
+      message: "Application links are only available on job application cards",
+    });
+  }
+}
+
+export const cardApplicationLinksSchema = z.object({
+  cardType: cardTypeSchema,
+  applicationLinks: cardJsonFields.applicationLinks,
+}).superRefine(validateApplicationLinksForType);
+
 export const insertCardSchema = createInsertSchema(cards).omit({
   id: true,
+}).extend({
+  ...cardJsonFields,
+  cardType: cardTypeSchema.optional(),
+}).superRefine((card, ctx) => {
+  validateApplicationLinksForType(
+    { ...card, cardType: card.cardType ?? "task" },
+    ctx,
+  );
 });
 
 export const updateCardSchema = createInsertSchema(cards).omit({
   position: true,
 }).partial().extend({
+  ...cardJsonFields,
+  cardType: cardTypeSchema.optional(),
   id: z.number(),
 });
 

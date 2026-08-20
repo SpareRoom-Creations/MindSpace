@@ -39,6 +39,7 @@ const cardTypeOptions = [
   { value: "idea", label: "Idea" },
   { value: "purchase", label: "Purchase" },
   { value: "bookmark", label: "Bookmark" },
+  { value: "job_application", label: "Job Application" },
   { value: "note", label: "Note / Scratchpad" },
   { value: "gift", label: "Gift / Occasion" },
   { value: "habit", label: "Habit / Routine" }

@@ -14,6 +14,7 @@ import {
   insertOwnerSchema,
   updateOwnerSchema,
   insertBoardSchema,
+  cardApplicationLinksSchema,
 } from "@shared/schema";
 import { z } from "zod";
 
@@ -286,6 +287,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const existing = await storage.getCardById?.(id);
       if (!(await checkAccess(req, res, existing?.boardId))) return;
       const updates = updateCardSchema.parse({ ...req.body, id, boardId: existing!.boardId });
+      const applicationLinks = Object.prototype.hasOwnProperty.call(updates, "applicationLinks")
+        ? updates.applicationLinks
+        : existing!.applicationLinks;
+      cardApplicationLinksSchema.parse({
+        cardType: updates.cardType ?? existing!.cardType ?? "task",
+        applicationLinks,
+      });
       if (updates.columnId !== undefined && updates.columnId !== existing!.columnId) {
         const targetCol = await storage.getColumnById(updates.columnId);
         if (!targetCol || targetCol.boardId !== existing!.boardId) {
