@@ -19,7 +19,6 @@ import { CardModal } from "./card-modal";
 import { FilterSidebar } from "./filter-sidebar";
 import { ProjectsManager } from "./projects-manager";
 import { OwnersManager } from "./owners-manager";
-import { AICommandBar } from "./ai-command-bar";
 import { ReminderBell } from "./reminder-bell";
 import { BoardSwitcher } from "./board-switcher";
 import { 
@@ -471,7 +470,6 @@ export function KanbanBoard() {
               </div>
 
               <ReminderBell onOpenCard={handleEditCard} />
-              <AICommandBar />
 
               <Button size="sm" className="flex-shrink-0 h-8" onClick={() => handleAddCard(columns[0]?.id || 1)}>
                 <Plus className="h-4 w-4 sm:mr-1.5" />

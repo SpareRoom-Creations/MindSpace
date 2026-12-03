@@ -1,7 +1,6 @@
-import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useClerk, useUser } from "@clerk/react";
-import { ChevronDown, Plus, Share2, LogOut, Trash2, Check, Crown, UserRound } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ChevronDown, Plus, Trash2, Check, Download, Upload, Cloud, CloudOff, HardDrive } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -22,19 +21,51 @@ import {
 import { apiRequest } from "@/lib/queryClient";
 import { useBoard } from "@/lib/board-context";
 import { useToast } from "@/hooks/use-toast";
-import type { BoardMember, BoardSummary } from "@shared/schema";
+import { askConfirm } from "@/lib/confirm";
+import { exportAll, importAll, getSyncStatus, onSyncStatus, type SyncStatus } from "@/lib/local-api";
+import type { BoardSummary } from "@shared/schema";
+
+const STATUS_LABEL: Record<SyncStatus, string> = {
+  loading: "Loading…",
+  cloud: "Saved to your account, synced across devices",
+  local: "Saved in this browser only",
+  offline: "Can't reach your saved data right now",
+  "no-access": "View only: this board belongs to someone else",
+};
+
+function useSyncStatus() {
+  const [s, setS] = useState<SyncStatus>(getSyncStatus());
+  useEffect(() => { const off = onSyncStatus(setS); return () => { off(); }; }, []);
+  return s;
+}
+
+async function saveBackup(): Promise<boolean> {
+  const stamp = new Date().toISOString().slice(0, 10);
+  const filename = `mindspace-backup-${stamp}.json`;
+  const text = JSON.stringify(exportAll(), null, 2);
+  const claude: any = (window as any).claude;
+  const downloads = claude?.use ? await claude.use("downloads").catch(() => null) : null;
+  if (downloads) {
+    await downloads.save({ filename, data: new Blob([text], { type: "application/json" }) });
+    return true;
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  return true;
+}
 
 export function BoardSwitcher() {
   const { boards, currentBoard, setBoardId } = useBoard();
-  const { signOut } = useClerk();
-  const { user } = useUser();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const status = useSyncStatus();
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const [showCreate, setShowCreate] = useState(false);
-  const [showShare, setShowShare] = useState(false);
   const [newBoardName, setNewBoardName] = useState("");
-  const [inviteEmail, setInviteEmail] = useState("");
 
   const createBoard = useMutation({
     mutationFn: async (name: string): Promise<BoardSummary> => {
@@ -60,35 +91,18 @@ export function BoardSwitcher() {
       toast({ title: "Couldn't delete board", description: String(e?.message ?? ""), variant: "destructive" }),
   });
 
-  const { data: members = [] } = useQuery<BoardMember[]>({
-    queryKey: ["/api/boards", currentBoard?.id, "members"],
-    queryFn: async () => {
-      const res = await apiRequest("GET", `/api/boards/${currentBoard!.id}/members`);
-      return res.json();
-    },
-    enabled: showShare && !!currentBoard,
-  });
+  const handleImport = async (file: File) => {
+    try {
+      const data = JSON.parse(await file.text());
+      const { boards: b, cards } = await importAll(data);
+      await queryClient.invalidateQueries();
+      toast({ title: "Imported", description: `Added ${b} board${b === 1 ? "" : "s"} and ${cards} card${cards === 1 ? "" : "s"}. Switch boards from this menu.` });
+    } catch (e: any) {
+      toast({ title: "Couldn't import that file", description: String(e?.message ?? "It isn't a MindSpace backup."), variant: "destructive" });
+    }
+  };
 
-  const addMember = useMutation({
-    mutationFn: async (email: string) =>
-      apiRequest("POST", `/api/boards/${currentBoard!.id}/members`, { email }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/boards", currentBoard?.id, "members"] });
-      setInviteEmail("");
-      toast({ title: "Invited", description: "They'll see this board when they sign in with that email." });
-    },
-    onError: (e: any) =>
-      toast({ title: "Couldn't invite", description: String(e?.message ?? ""), variant: "destructive" }),
-  });
-
-  const removeMember = useMutation({
-    mutationFn: async (memberId: number) =>
-      apiRequest("DELETE", `/api/boards/${currentBoard!.id}/members/${memberId}`),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ["/api/boards", currentBoard?.id, "members"] }),
-  });
-
-  const isOwner = currentBoard?.role === "owner";
+  const StatusIcon = status === "cloud" ? Cloud : status === "local" ? HardDrive : CloudOff;
 
   return (
     <>
@@ -99,9 +113,10 @@ export function BoardSwitcher() {
             <ChevronDown className="h-4 w-4 ml-1 flex-shrink-0 text-gray-400" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-64">
-          <DropdownMenuLabel className="text-xs text-gray-500 truncate">
-            {user?.primaryEmailAddress?.emailAddress}
+        <DropdownMenuContent align="start" className="w-72">
+          <DropdownMenuLabel className="text-xs font-normal text-gray-500 flex items-start gap-2">
+            <StatusIcon className={`h-3.5 w-3.5 mt-0.5 flex-shrink-0 ${status === "offline" || status === "no-access" ? "text-amber-500" : "text-emerald-600"}`} />
+            <span>{STATUS_LABEL[status]}</span>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
           {boards.map((b) => (
@@ -112,25 +127,17 @@ export function BoardSwitcher() {
                 <span className="w-4 mr-2" />
               )}
               <span className="truncate flex-1">{b.name}</span>
-              {b.role === "owner" ? (
-                <Crown className="h-3.5 w-3.5 text-amber-500 ml-2" />
-              ) : (
-                <UserRound className="h-3.5 w-3.5 text-gray-400 ml-2" />
-              )}
             </DropdownMenuItem>
           ))}
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => setShowCreate(true)} data-testid="button-new-board">
             <Plus className="h-4 w-4 mr-2" />New board
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setShowShare(true)} disabled={!currentBoard} data-testid="button-share-board">
-            <Share2 className="h-4 w-4 mr-2" />Share this board
-          </DropdownMenuItem>
-          {isOwner && boards.filter((b) => b.role === "owner").length > 1 && (
+          {boards.length > 1 && (
             <DropdownMenuItem
               className="text-red-600 focus:text-red-600"
-              onClick={() => {
-                if (currentBoard && window.confirm(`Delete "${currentBoard.name}" and everything on it?`)) {
+              onClick={async () => {
+                if (currentBoard && await askConfirm(`Delete "${currentBoard.name}" and everything on it? This can't be undone.`)) {
                   deleteBoard.mutate(currentBoard.id);
                 }
               }}
@@ -139,13 +146,31 @@ export function BoardSwitcher() {
             </DropdownMenuItem>
           )}
           <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={() => signOut({ redirectUrl: "/" })} data-testid="button-sign-out">
-            <LogOut className="h-4 w-4 mr-2" />Sign out
+          <DropdownMenuItem
+            onClick={() => saveBackup().catch(() => toast({ title: "Backup not saved", description: "The download was cancelled or blocked." }))}
+            data-testid="button-backup"
+          >
+            <Download className="h-4 w-4 mr-2" />Download a backup
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => fileRef.current?.click()} data-testid="button-import">
+            <Upload className="h-4 w-4 mr-2" />Import boards from a file
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
 
-      {/* Create board */}
+      <input
+        ref={fileRef}
+        id="import-file"
+        type="file"
+        accept="application/json,.json"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) handleImport(f);
+        }}
+      />
+
       <Dialog open={showCreate} onOpenChange={setShowCreate}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
@@ -161,6 +186,7 @@ export function BoardSwitcher() {
           >
             <Input
               autoFocus
+              id="new-board-name"
               placeholder="Board name"
               value={newBoardName}
               onChange={(e) => setNewBoardName(e.target.value)}
@@ -170,67 +196,6 @@ export function BoardSwitcher() {
               Create
             </Button>
           </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Share board */}
-      <Dialog open={showShare} onOpenChange={setShowShare}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Share "{currentBoard?.name}"</DialogTitle>
-            <DialogDescription>
-              {isOwner
-                ? "Invite someone by email. They get full access to this board when they sign in with that address."
-                : "Only the board owner can invite or remove members."}
-            </DialogDescription>
-          </DialogHeader>
-
-          {isOwner && (
-            <form
-              className="flex gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (inviteEmail.trim()) addMember.mutate(inviteEmail.trim());
-              }}
-            >
-              <Input
-                type="email"
-                placeholder="friend@example.com"
-                value={inviteEmail}
-                onChange={(e) => setInviteEmail(e.target.value)}
-                data-testid="input-invite-email"
-              />
-              <Button type="submit" disabled={!inviteEmail.trim() || addMember.isPending} data-testid="button-invite">
-                Invite
-              </Button>
-            </form>
-          )}
-
-          <div className="space-y-1">
-            {members.length === 0 ? (
-              <p className="text-sm text-gray-500">No one else has access yet.</p>
-            ) : (
-              members.map((m) => (
-                <div key={m.id} className="flex items-center justify-between rounded-md px-2 py-1.5 hover:bg-gray-50">
-                  <div className="min-w-0">
-                    <p className="text-sm text-gray-900 truncate">{m.email}</p>
-                    <p className="text-xs text-gray-400">{m.userId ? "Joined" : "Invited — hasn't signed in yet"}</p>
-                  </div>
-                  {isOwner && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 px-2 text-red-500 hover:text-red-600"
-                      onClick={() => removeMember.mutate(m.id)}
-                      data-testid={`button-remove-member-${m.id}`}
-                    >
-                      Remove
-                    </Button>
-                  )}
-                </div>
-              ))
-            )}
-          </div>
         </DialogContent>
       </Dialog>
     </>

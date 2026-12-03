@@ -1,3 +1,4 @@
+import { askConfirm } from "@/lib/confirm";
 import { format } from "date-fns";
 import { Link } from "wouter";
 import { ArrowLeft, Archive, RotateCcw, Trash2, Calendar, Search } from "lucide-react";
@@ -57,7 +58,7 @@ export default function ArchivePage() {
   };
 
   const handleDelete = async (card: CardType) => {
-    if (!confirm(`Permanently delete "${card.title}"? This cannot be undone.`)) return;
+    if (!await askConfirm(`Permanently delete "${card.title}"? This cannot be undone.`)) return;
     try {
       await deleteCard.mutateAsync(card.id);
       toast({ title: "Deleted", description: "Card permanently deleted" });

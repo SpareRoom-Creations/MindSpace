@@ -1,3 +1,4 @@
+import { askConfirm } from "@/lib/confirm";
 import { useState } from "react";
 import { Plus, Edit3, Trash2, X, Palette } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -146,7 +147,7 @@ export function ProjectsManager({ isOpen, onClose, projects, owners }: ProjectsM
   };
 
   const handleDelete = async (project: Project) => {
-    if (!confirm(`Are you sure you want to delete "${project.name}"? This will remove the project from all cards.`)) {
+    if (!await askConfirm(`Are you sure you want to delete "${project.name}"? This will remove the project from all cards.`)) {
       return;
     }
 

@@ -1,3 +1,4 @@
+import { askConfirm } from "@/lib/confirm";
 import { useState, useEffect } from "react";
 import { X, Plus, Edit, Trash2, User, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -123,7 +124,7 @@ export function OwnersManager({ isOpen, onClose, owners }: OwnersManagerProps) {
   };
 
   const handleDelete = async (owner: Owner) => {
-    if (!confirm(`Are you sure you want to delete "${owner.name}"?`)) return;
+    if (!await askConfirm(`Are you sure you want to delete "${owner.name}"?`)) return;
 
     try {
       await deleteOwner.mutateAsync(owner.id);

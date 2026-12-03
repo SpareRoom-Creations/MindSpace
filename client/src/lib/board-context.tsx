@@ -17,14 +17,11 @@ const STORAGE_KEY = "mindspace.currentBoardId";
 export function BoardProvider({ children }: { children: ReactNode }) {
   const { data: boards = [], isLoading } = useQuery<BoardSummary[]>({
     queryKey: ["/api/boards"],
-    // Membership can change from another device (invites/removals),
-    // so keep the board list reasonably fresh.
-    staleTime: 30_000,
-    refetchOnWindowFocus: true,
   });
 
   const [boardId, setBoardIdState] = useState<number | null>(() => {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    let raw: string | null = null;
+    try { raw = localStorage.getItem(STORAGE_KEY); } catch { /* blocked */ }
     const id = raw ? parseInt(raw) : NaN;
     return isNaN(id) ? null : id;
   });
@@ -34,13 +31,13 @@ export function BoardProvider({ children }: { children: ReactNode }) {
     if (boards.length === 0) return;
     if (boardId === null || !boards.some((b) => b.id === boardId)) {
       setBoardIdState(boards[0].id);
-      localStorage.setItem(STORAGE_KEY, String(boards[0].id));
+      try { localStorage.setItem(STORAGE_KEY, String(boards[0].id)); } catch { /* blocked */ }
     }
   }, [boards, boardId]);
 
   const setBoardId = (id: number) => {
     setBoardIdState(id);
-    localStorage.setItem(STORAGE_KEY, String(id));
+    try { localStorage.setItem(STORAGE_KEY, String(id)); } catch { /* blocked */ }
   };
 
   const currentBoard = boards.find((b) => b.id === boardId) ?? null;

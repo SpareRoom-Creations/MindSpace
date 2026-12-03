@@ -1,4 +1,5 @@
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
+import { localFetch, setRemoteChangeListener } from "./local-api";
 
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
@@ -12,12 +13,7 @@ export async function apiRequest(
   url: string,
   data?: unknown | undefined,
 ): Promise<Response> {
-  const res = await fetch(url, {
-    method,
-    headers: data ? { "Content-Type": "application/json" } : {},
-    body: data ? JSON.stringify(data) : undefined,
-    credentials: "include",
-  });
+  const res = await localFetch(method, url, data);
 
   await throwIfResNotOk(res);
   return res;
@@ -29,9 +25,7 @@ export const getQueryFn: <T>(options: {
 }) => QueryFunction<T> =
   ({ on401: unauthorizedBehavior }) =>
   async ({ queryKey }) => {
-    const res = await fetch(queryKey[0] as string, {
-      credentials: "include",
-    });
+    const res = await localFetch("GET", queryKey[0] as string);
 
     if (unauthorizedBehavior === "returnNull" && res.status === 401) {
       return null;
@@ -54,4 +48,11 @@ export const queryClient = new QueryClient({
       retry: false,
     },
   },
+});
+
+// Another device (or tab) changed the data: refresh what's on screen.
+let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+setRemoteChangeListener(() => {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(() => queryClient.invalidateQueries(), 150);
 });
