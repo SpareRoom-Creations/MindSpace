@@ -13,11 +13,11 @@ const page = `<title>MindSpace</title>
 <style>
 :root { color-scheme: light; }
 html, body { background: #f9fafb; color: #111827; }
-${css.replace(/<\/style/gi, "<\/style")}
+${css.replace(/<\/style/gi, "<\\/style")}
 </style>
 <div id="root"></div>
 <script type="module">
-${js.replace(/<\/script/gi, "<\/script").replace(/<!--/g, "<\!--")}
+${js.replace(/<\/script/gi, "<\\/script").replace(/<!--/g, "<\\!--")}
 </script>
 `;
 writeFileSync("dist/mindspace.html", page);
